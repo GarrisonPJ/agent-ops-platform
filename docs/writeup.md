@@ -6,7 +6,7 @@ This note records what AgentOps Workbench is, why the project changed direction 
 
 AgentOps Workbench is a self-hosted agent reliability harness. It runs a registered agent-under-test against a deterministic, resettable simulated tool environment. It then reports pass^k, classifies failures with fixed rules, and checks a baseline policy against a candidate policy ([ROADMAP](../ROADMAP.md), Direction). Traces can be exported with OTel GenAI when export is switched on ([ADR-0011](adr/0011-otel-genai-export.md)).
 
-The target user is a person or small team that cannot send evaluation data to a cloud service. They need comparable numbers across models, prompts or agent scaffolds on the same environment ([ROADMAP](../ROADMAP.md), Direction).
+This repository is a personal learning project and portfolio piece. It is not a product: it has no target user base and no support commitment ([ADR-0015](adr/0015-portfolio-positioning-and-feature-freeze.md)).
 
 The stack is a Python control plane (FastAPI and PostgreSQL) and a Rust Runner that uses leases and fencing ([ROADMAP](../ROADMAP.md), Phase 2 diagram). The vocabulary and the invariants are in [CONTEXT.md](../CONTEXT.md). In prose a Scenario is called an Environment. Protocol v1 still uses the field name `scenario_id` ([ADR-0007](adr/0007-environment-agent-split.md)).
 
@@ -16,7 +16,7 @@ Phase 1 built a closed loop. A failed Run became a classified, comparison-ready 
 
 By 2026-10-17 the roadmap judged the general features to be commodity. It lists trace UI, dataset versioning, trajectory assertions, replay diffs and failed-run-to-regression workflows. It names Langfuse, Phoenix and Braintrust as products that already offer them. It also says the industry is consolidating rather than expanding generic eval platforms ([ROADMAP](../ROADMAP.md), Direction). These are the roadmap's own judgments. This note does not add independent market data.
 
-What the roadmap calls scarce for self-hosted users is narrower. It is a reproducible harness that runs external agents against resettable environments, reports pass^k, exports OTel GenAI spans, and keeps a deterministic failure taxonomy with a calibration story ([ROADMAP](../ROADMAP.md), Direction). The project therefore stopped presenting itself as a general evaluation platform. Trace UI features, annotation queues, dataset management, multi-tenancy and LLM-as-judge are listed as non-goals ([ROADMAP](../ROADMAP.md), Non-goals).
+The project therefore stopped presenting itself as a general evaluation platform. It does not claim to be better than existing evaluation tools (for example Inspect, tau-bench) or observability platforms, and failure classification plus calibration is no longer described as a differentiator ([ADR-0015](adr/0015-portfolio-positioning-and-feature-freeze.md)). Its pass^k results are a method demonstration, not a benchmark. Trace UI features, annotation queues, dataset management, multi-tenancy and LLM-as-judge are listed as non-goals ([ROADMAP](../ROADMAP.md), Non-goals).
 
 The product name stays AgentOps Workbench. A public rename is an open human decision ([phase2-tasks](agents/phase2-tasks.md), H0-2).
 
@@ -90,9 +90,9 @@ With a per-Run seed the reference fault trials diverged into 3 trajectories; bef
 
 Status is taken from [phase2-tasks](agents/phase2-tasks.md).
 
-- **H2-2 (OpenAI Agents SDK), H2-3 (Codex CLI), H2-5 (Claude Code) adapters.** Optional, status `ready-for-agent`, not built. The cut line allows deferring them ([ROADMAP](../ROADMAP.md), Cut line). So pi is the only external adapter that was exercised.
-- **H5 calibration study.** H5-2, the self-labeled agreement study on about 40 real runs (minimum 20), is `ready-for-human` because the labeling must be done by a person; its review status is `author_self_labeled` and the result stays `provisional_mechanics`. The H5 learn chapter waits on it ([phase2-tasks](agents/phase2-tasks.md), H5-2). The six-contract CI regression gate is unchanged. Calibration stays `provisional_mechanics` with `publishable_accuracy=false` ([ROADMAP](../ROADMAP.md), Current state). Any later study must state that the author labeled the runs.
-- **H0-1 and H0-2.** The MIT LICENSE is in the repository. Setting the GitHub About text and topics, and choosing a public name, need a human ([phase2-tasks](agents/phase2-tasks.md), H0-1, H0-2). Neither blocks H1 ([ROADMAP](../ROADMAP.md), H0).
+- **H2-2 (OpenAI Agents SDK), H2-3 (Codex CLI), H2-5 (Claude Code) adapters.** Not built; `wontfix` since the feature freeze of 2026-11-10 ([ADR-0015](adr/0015-portfolio-positioning-and-feature-freeze.md)). So pi is the only external adapter that was exercised.
+- **H5 calibration study.** H5, including H5-2 (the self-labeled agreement study on real runs), is `wontfix` ([ADR-0015](adr/0015-portfolio-positioning-and-feature-freeze.md)). No human-labelled study was done. The six-contract CI regression gate is unchanged. Calibration stays `provisional_mechanics` with `publishable_accuracy=false` ([ROADMAP](../ROADMAP.md), Current state). Any study of this kind would have to state who labeled the runs.
+- **H0-1 and H0-2.** The MIT LICENSE is in the repository. Setting the GitHub About text and topics, and choosing a public name, are deferred until after the 2027-01-09 checkpoint ([phase2-tasks](agents/phase2-tasks.md), H0-1, H0-2). Neither blocks H1 ([ROADMAP](../ROADMAP.md), H0).
 - **Non-goals and deferred.** Kubernetes, containerised agents, LLM-as-judge, multi-tenancy, training export and automatic policy activation stay out of scope ([ROADMAP](../ROADMAP.md), Non-goals and Deferred). A safety gate is required before side-effecting tools, untrusted users or shared operation ([ROADMAP](../ROADMAP.md), Conditional safety gate).
 
 ## Where the numbers come from

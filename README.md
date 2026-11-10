@@ -1,12 +1,17 @@
-<p align="center">
-  <a href="README.md">English</a> · <a href="README.zh-CN.md">中文</a>
-</p>
-
 # AgentOps Workbench
 
 **A self-hosted reliability harness for tool-using agents.** Run an operator-registered Agent (a deterministic fixture, a reference OpenAI-compatible loop, or the external pi coding agent) against a deterministic, resettable Environment. Get pass^k over repeated trials, a rule-based failure analysis, and a candidate-Policy comparison against its baseline. A person, not the Agent or analyzer, decides whether to activate a Policy.
 
 The repository is `agent-ops-platform`; the product qualifier distinguishes it from the unrelated [AgentOps-AI SDK](https://github.com/AgentOps-AI/agentops).
+
+## Status
+
+Feature-frozen as of 2026-11-10 ([ADR-0015](docs/adr/0015-portfolio-positioning-and-feature-freeze.md)). This is a personal learning project and portfolio piece, not a product.
+
+- Core path: Run lifecycle; lease, fencing and crash recovery in the Rust runner; the Environment and Agent contract; trials and pass^k.
+- Secondary and experimental (code kept, not extended): failure analyzer, Policy and replay, OTel export, frontend.
+
+Most of the code was written by coding agents under the author's direction. The author is now working through the core path by hand; see [ROADMAP.md](ROADMAP.md).
 
 ```text
 Experiment → Baseline → Trace → Analysis → Candidate Policy
@@ -117,6 +122,8 @@ Recorded Preview, dark theme, no backend.
 
 ## pass^k result: read with care
 
+These results are a **method demonstration**, not a benchmark: four built-in Environments with one task each, one local model, n = 5.
+
 One model, one endpoint: the Windows llama.cpp service (build `b12018`), alias `swift-1.5-27b-iq3xxs`, context 8192. Each cell is one trial group with **n = 5** trials and **k = 5**, Environment seed 42, fresh PostgreSQL, host control plane and Rust Runner. Main example: `temperature=1`, `max_tokens=256`, `reasoning_effort=none`, `parallel_tool_calls=false`, and a per-Run sampler seed (`AGENTOPS_PROVIDER_SEED=per-run`), `reference-openai-compatible.v1`, run on 2026-11-07 ([record](docs/history/h3-pass-k-seed-2026-11-07.md)):
 
 | Agent | Environment | successes | pass^1 | pass^5 | distinct trajectories |
@@ -132,13 +139,13 @@ With independent sampling the fault trials diverged into 3 trajectories (before,
 
 ## Why not Langfuse/Phoenix?
 
-Langfuse, Phoenix, Braintrust and similar products already store and render traces, datasets and replay diffs well, and this project does not rebuild a trace UI. What stays scarce for self-hosted users is a reproducible harness that runs **external** agents against resettable environments and reports pass^k, with a deterministic failure taxonomy and a human Policy gate. When enabled, the Control Plane exports OTel GenAI spans (off by default; see [OTel export](docs/operations/otel-export.md)), so those tools can consume the traces. One Run's trace was received by a local Phoenix (root `invoke_agent` span plus 8 `execute_tool` children; local Phoenix needed `PHOENIX_ENABLE_AUTH=false`); see [OTel mapping](docs/learn/07-otel-mapping.md) and `docs/screenshots/otel-phoenix.png`. This project no longer presents itself as a general evaluation platform.
+Langfuse, Phoenix, Braintrust and similar products already store and render traces, datasets and replay diffs well, and this project does not rebuild a trace UI. This project was built to work through the execution-plane problems by hand: leases, fencing and crash recovery. For evaluation work, existing frameworks such as Inspect are the better choice, and this project does not claim to be better than them or than the observability platforms. The pass^k estimator is borrowed from τ-bench. When enabled, the Control Plane exports OTel GenAI spans (off by default; see [OTel export](docs/operations/otel-export.md)), so those tools can consume the traces. One Run's trace was received by a local Phoenix (root `invoke_agent` span plus 8 `execute_tool` children; local Phoenix needed `PHOENIX_ENABLE_AUTH=false`); see [OTel mapping](docs/learn/07-otel-mapping.md) and `docs/screenshots/otel-phoenix.png`. This project no longer presents itself as a general evaluation platform.
 
 ## Current scope
 
 H1 provides separate Environment/MCP and fixture/reference Agent processes, Rust supervision with lease/Attempt fencing, an operator TOML Agent registry, CP-owned scoring/completion, and four built-in Environments. Protocol v1 retains `scenario_id`; the three canonical worlds use **v2**, while `order-support.v1` keeps its own identity. Retired world v1 IDs are rejected, not aliased or migrated.
 
-**H1 local engineering and real-model integration acceptance are complete**: the installed Windows llama.cpp service completed research and stateful order Runs through the reference Agent; checkout/fault failures are retained. Hosted CI passed on `b32da25` for H1; the latest verified hosted CI run is `dd99253` (run `42615843713`, 2026-11-09). This is not universal model compatibility, release, cold-cache, cross-platform, or public-deployment acceptance. **H2-1 is complete** (`pi-coding-agent.v1`). **H3 is complete** (trial groups with pass^k on the Experiment page, `POST /api/experiments/{id}/trials`). **H4 is complete** (optional OTel GenAI span export, verified against a local Phoenix). The H5 self-labeled agreement study is not done: the labeling is a human step, so calibration stays a deterministic six-contract mechanics gate (`provisional_mechanics`), **not a published accuracy result**. The other optional external adapters (H2-2/H2-3/H2-5) are not built. Open human items: GitHub About and the public name (H0-1, H0-2). Known gaps are listed at the end of the [tasks](docs/agents/phase2-tasks.md) file. See [tasks](docs/agents/phase2-tasks.md), [milestones](ROADMAP.md), [ADR-0011](docs/adr/0011-otel-genai-export.md) for interoperability, and [acceptance boundaries](docs/operations/system-acceptance.md).
+**H1 local engineering and real-model integration acceptance are complete**: the installed Windows llama.cpp service completed research and stateful order Runs through the reference Agent; checkout/fault failures are retained. Hosted CI passed on `b32da25` for H1; the latest verified hosted CI run is `dd99253` (run `42615843713`, 2026-11-09). This is not universal model compatibility, release, cold-cache, cross-platform, or public-deployment acceptance. **H2-1 is complete** (`pi-coding-agent.v1`). **H3 is complete** (trial groups with pass^k on the Experiment page, `POST /api/experiments/{id}/trials`). **H4 is complete** (optional OTel GenAI span export, verified against a local Phoenix). The H5 self-labeled agreement study will not be done (wontfix, ADR-0015): the labeling would have been a human step, so calibration stays a deterministic six-contract mechanics gate (`provisional_mechanics`), **not a published accuracy result**. The other optional external adapters (H2-2/H2-3/H2-5) are not built and are wontfix. The GitHub About text and the public name (H0-1, H0-2) are deferred until after the 2027-01-09 checkpoint. Known gaps are listed at the end of the [tasks](docs/agents/phase2-tasks.md) file. See [tasks](docs/agents/phase2-tasks.md), [roadmap](ROADMAP.md), [ADR-0011](docs/adr/0011-otel-genai-export.md) for interoperability, and [acceptance boundaries](docs/operations/system-acceptance.md).
 
 ## Recorded Preview
 

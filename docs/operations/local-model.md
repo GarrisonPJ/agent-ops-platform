@@ -62,7 +62,7 @@ Use a fresh project (`docker compose -p h1-local-model ...`), fresh volumes and 
 explicit shared `RUNNER_TOKEN` for API/Runner. `.env.example` lists the settings;
 Compose passes Provider variables **only** to Runner. Keep the key in an ignored,
 restricted configuration/secret source, never a browser `VITE_` value. Follow the
-[fixture quickstart](../../README.md#local-fixture-quickstart) for standard builds.
+[fixture quickstart](../../README.md#quickstart) for standard builds.
 
 Container localhost is not the Windows host. Verify the chosen engine's route
 before running acceptance. In the measured WSL engine, ordinary
@@ -150,7 +150,7 @@ timeout does not cancel the Run: use the saved ID to inspect it before retrying.
   Preserve invalid calls, failures, timeouts, accepted submission/check and CP analysis.
   Never change assertions, auto-submit, fill arguments, relabel failures or hide retries.
 - Deterministic fixture/fake-Provider CI proves protocol/failure mechanics. Live-model
-  acceptance adds actual API/tool compatibility; repeatability/pass^k is future H3.
+  acceptance adds actual API/tool compatibility; repeatability/pass^k was delivered in H3 (see [pass^k chapter](../learn/06-pass-k.md) and [H3 records](../history/h3-pass-k-live-2026-11-04.md)).
 - Agent-reported token totals accumulate across requests, not concurrent context
   occupancy. Missing context/Provider timing remains unknown, not a measured zero.
 - The exercised laptop has about 12 GB VRAM; Swift used 8192 **combined** tokens,
@@ -160,7 +160,7 @@ timeout does not cancel the Run: use the saved ID to inspect it before retrying.
   runtime claims. Supported networking, model, quantization and runtime identity are
   bounded by the [dated record](../history/h1-live-model-acceptance-2026-11-01.md).
 - Real-model success, analyzer accuracy, hosted CI, cold-cache builds, public safety
-  and cross-platform Runner support remain different claims. H2 is not started.
+  and cross-platform Runner support remain different claims. H2-1 (pi adapter) is delivered; H2-2, H2-3 and H2-5 are not planned ([ADR-0015](../adr/0015-portfolio-positioning-and-feature-freeze.md)).
 
 Official topology/API references: [WSL networking](https://learn.microsoft.com/en-us/windows/wsl/networking),
 [llama.cpp server](https://github.com/ggml-org/llama.cpp/tree/master/tools/server),

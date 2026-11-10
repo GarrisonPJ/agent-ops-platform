@@ -1,5 +1,7 @@
 # 仓库地图与一次 Run
 
+> 注:本章提到的失败分类(analyzer)、校准、Policy 与 replay、OTel 导出、前端属于次要或实验性内容,不在核心路径内(见 ADR-0015)。其余内容属于核心路径。
+
 描述当前 H1 集成代码：生产 `execute_claim` 已使用 canonical split，CP 独占终态。
 本地验证不等于整个 H1、镜像或真实模型验收；边界见 ADR-0012/0013。
 

@@ -143,4 +143,4 @@ spike 时踩到的四个坑决定了 `run` 的写法：
 - CI 不安装、不调用 pi；`backend/phase1_tests/test_pi_agent.py` 用假 `pi` 可执行文件，
   其中一条连真实 `env_server` 走完提交。
 - pi 版本固定为 1.3.0；换版本或换模型都要重新验收。可选的 Claude Code、Agents SDK、
-  Codex 适配器（H2-5、H2-2、H2-3）未做。
+  Codex 适配器（H2-5、H2-2、H2-3）不做(ADR-0015)。

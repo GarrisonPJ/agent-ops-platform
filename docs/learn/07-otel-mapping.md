@@ -1,5 +1,7 @@
 # OTel GenAI 映射：把一个 Run 投影成 trace
 
+> 注:本章(OTel 导出)属于次要或实验性内容,不在核心路径内(见 ADR-0015)。
+
 决策见 [ADR-0011](../adr/0011-otel-genai-export.md)；打开方式见
 [otel-export.md](../operations/otel-export.md)。代码在 `backend/app/otel_export.py`。
 

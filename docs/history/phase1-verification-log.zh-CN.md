@@ -2,7 +2,7 @@
 
 此文是截至 2026-10-15 的历史，不是当前任务或 CI 基线。2026-10-31 整理时合并重复的 roadmap/handoff 流水账，去掉不可在干净 checkout 使用的本地证据路径；原逐日文本仍可在 Git 历史查看。保留有价值的决策、修复、带日期验证和局限，不把旧待办重新当作需求。
 
-当前入口：[任务清单](../agents/phase2-tasks.md)、[领域](../../CONTEXT.md)、[里程碑](../../ROADMAP.zh-CN.md)。当日详细验收已独立归档为 [system-acceptance-2026-10-15.md](system-acceptance-2026-10-15.md)。
+当前入口：[任务清单](../agents/phase2-tasks.md)、[领域](../../CONTEXT.md)、[路线图](../../ROADMAP.md)。当日详细验收已独立归档为 [system-acceptance-2026-10-15.md](system-acceptance-2026-10-15.md)。
 
 ## 已完成里程碑
 

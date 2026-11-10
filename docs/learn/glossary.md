@@ -24,10 +24,10 @@
 | 试验组 | Trial Group | 同一规格重复 n 次。环境种子固定，模型采样不固定。 |
 | pass^k | pass^k | k 次独立试验全部成功的概率。估计量见 ADR-0010。 |
 | 策略 | Policy | 从失败基线得出的有限补丁：提示修改、工具优先级、最大步数。 |
-| 回归用例 | RegressionCase | 把一条失败 Run 留下来，激活前必须再跑过。 |
-| 分析器 | Failure analyzer | 只看已落库事件的规则分类，不调用模型。 |
-| 校准门 | Calibration gate | CI 里的六个受控合同，防止分析器改坏。不是准确率声明。 |
-| 一致性研究 | Agreement study | 人（目前是作者本人）标注真实 Run，再和分析器对比。Phase 2 H5。 |
-| 记录预览 | Recorded Preview | 前端用录好的事件开发 UI，不实现后端规则。 |
+| 回归用例 | RegressionCase | 把一条失败 Run 留下来，激活前必须再跑过。(次要或实验性内容,见 ADR-0015) |
+| 分析器 | Failure analyzer | 只看已落库事件的规则分类，不调用模型。(次要或实验性内容,见 ADR-0015) |
+| 校准门 | Calibration gate | CI 里的六个受控合同，防止分析器改坏。不是准确率声明。(次要或实验性内容,见 ADR-0015) |
+| 一致性研究 | Agreement study | 人（目前是作者本人）标注真实 Run，再和分析器对比。不做(ADR-0015)。(次要或实验性内容,见 ADR-0015) |
+| 记录预览 | Recorded Preview | 前端用录好的事件开发 UI，不实现后端规则。(次要或实验性内容,见 ADR-0015) |
 
 H1 还必须区分 Agent 的正常退出与 Control Plane 的终态裁决：submit、check、完整可信证据、assertion aggregate 和无异常失败全部满足后，CP 才能决定成功。Environment 健康 teardown 是计划内清理，不是 Agent 自报成功；Runner 只监督/转发，不自行评分。terminal ACK 前不能删除 logical Run 的 token handoff 记录，ACK 后才由 Runner 清理。Phase 2 计划中的不变量（23–28）在对应阶段落地前，还不是代码契约。见 `CONTEXT.md` 文末。

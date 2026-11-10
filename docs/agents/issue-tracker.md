@@ -1,6 +1,7 @@
 # Issue tracker: Local Markdown
 
-Issues and PRDs for this repo live as markdown files in `.scratch/`.
+`.scratch/` holds only PRDs and local evidence. Executable tasks are defined by
+`docs/agents/phase2-tasks.md`.
 
 `.scratch/` is git-ignored. Phase 2 executable tasks are tracked in
 `docs/agents/phase2-tasks.md` so a fresh clone can continue the work. Use

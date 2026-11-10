@@ -1,5 +1,7 @@
 # Evaluation calibration
 
+> **Note:** The H5 human-labelling study will not be done ([ADR-0015](adr/0015-portfolio-positioning-and-feature-freeze.md)). The procedure below is kept as a reference for the existing tooling and the CI calibration check.
+
 ## Scope and status
 
 The failure analyzer is rule-based (`failure-analyzer.v3`). It classifies terminal
@@ -21,10 +23,10 @@ dump/restore, and a strictly bound report. This gate runs in CI
 exporter changes. It proves capture, binding, backup/restore, and report
 mechanics; it does **not** prove accuracy on real agent behavior.
 
-**(b) Agreement study (Phase 2 H5)** — The author labels roughly forty real
+**(b) Agreement study (Phase 2 H5, not done)** — Had it been run, the author would have labelled roughly forty real
 terminal Runs from local models and external agents across three to four
 Environments, using the packet and report CLIs documented below. Publication
-includes a confusion matrix per dimension, precision/recall/F1, coverage with
+would have included a confusion matrix per dimension, precision/recall/F1, coverage with
 unknowns, a disagreement list with the labeling rule that failed, known biases,
 and a methodology section (sample selection, single self-labeler, correlated
 baseline/replay pairs, no confidence intervals).
@@ -35,8 +37,8 @@ baseline/replay pairs, no confidence intervals).
 `publishable_accuracy=true` for that status. `publishable` requires an
 independent second labeler: reviewer status `independent_human` or
 `multi_reviewer`, at least two unique reviewer IDs, completed adjudication,
-per-case evidence and uncertainty, and `--require-binding`. The author's
-agreement study is published as provisional mechanics with its single-labeler
+per-case evidence and uncertainty, and `--require-binding`. Had the author's
+agreement study been run, it would have been published as provisional mechanics with its single-labeler
 limitation stated.
 
 **Frozen mechanics:** Do not add new binding, digest, snapshot-identity, or
@@ -128,11 +130,13 @@ regressions on this fixed fixture sample. It may not support precision/recall/F1
 on a representative sample, execution or context coverage, production readiness,
 or claims about real Provider failure distributions.
 
-When agreement-study labels replace provisional labels for publication, keep
+If agreement-study labels ever replace provisional labels for publication, keep
 this mechanics record as historical evidence; do not rename or promote
 agent-generated provisional labels as independent review.
 
-## Agreement study (Phase 2 H5)
+## Agreement study (Phase 2 H5, not done)
+
+This section describes the study as designed; it is not planned (ADR-0015).
 
 **Goal:** Measure agreement between author labels and the explicitly recorded
 current analyzer revision on

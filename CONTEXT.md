@@ -36,7 +36,7 @@ This file defines the vocabulary and invariants of the current Phase 1 + Phase 2
 | Trial Group | (H3 implemented) `n` Runs sharing one spec except `run_id` / `trial_index`; Environment seed fixed across trials. |
 | pass^k | (H3 implemented, computed on read) Unbiased estimator `C(c,k) / C(n,k)` over completed trials in a group; published metrics state `k`. |
 | Calibration gate | (Implemented) Six controlled contracts regression-testing the analyzer in CI; mechanics, not accuracy. |
-| Agreement study | (Future H5-2, needs the author's own labeling; review status `author_self_labeled`, result capped at `provisional_mechanics`) Author-labeled sample of real Runs vs analyzer output; published confusion matrix and stated biases. |
+| Agreement study | (H5-2, not done per ADR-0015; would need the author's own labeling; review status `author_self_labeled`, result capped at `provisional_mechanics`) Author-labeled sample of real Runs vs analyzer output; published confusion matrix and stated biases. |
 | Scenario Registry | Control-plane allowlist of Scenarios exposed through `GET /api/scenarios`. Only registered Scenarios may appear on Experiments or Runs. |
 | ScenarioAssertion | Controlled terminal scoring primitive (`tool-used`, `tool-args-match`, `tool-sequence`, `step-count`, `equals`, `contains`, `json-match`) declared on a Scenario. Assertions carry `weight`, `threshold`, and combine via `all`, `weighted`, or `any`. |
 | Recorded Preview | Offline-development and regression adapter that replays Golden E2E fixtures and never implements backend business rules. |

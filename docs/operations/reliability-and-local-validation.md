@@ -269,6 +269,8 @@ Golden checks.
 
 ## Repeat the PostgreSQL calibration gate
 
+Note: the failure analyzer is now secondary or experimental content ([ADR-0015](../adr/0015-portfolio-positioning-and-feature-freeze.md)); this check still runs in CI.
+
 Use a dedicated PostgreSQL test service with a `CREATEDB` role and provide its
 `DATABASE_URL` in SQLAlchemy async format, `postgresql+asyncpg://`, through a
 protected environment. Matching `pg_dump` and

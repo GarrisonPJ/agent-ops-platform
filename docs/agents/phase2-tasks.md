@@ -1,7 +1,9 @@
 # Phase 2 任务清单
 
+> **记录文件：** Phase 2 已由 [ADR-0015](../adr/0015-portfolio-positioning-and-feature-freeze.md) 于 2026-11-10 关闭，agent 主导的加固到此为止，项目功能冻结。本文件现在是记录，不再是待办来源；下一阶段的计划在 `ROADMAP.md`。
+
 状态日期：2026-11-10（本地；实际运行时间见各验收记录）。决策在 `docs/adr/0007`–`0014`。里程碑在 `ROADMAP.md`。
-本文件是可执行任务的事实来源。`.scratch/` 只放本地证据，不放交接。
+本文件是 Phase 2 可执行任务的事实来源（现为记录）。`.scratch/` 只放本地证据，不放交接。
 
 规范：`docs/agents/development-standards.md`。
 
@@ -9,20 +11,20 @@
 
 **12 周内必须完成：** H0（本文件所列剩余项）、H1、H2-1、H3、H6-1、H6-2。
 
-**可以降级：** H2-2、H2-3、H2-5、整个 H4、H5-2 至少标注 20 条。
+**可以降级（已定）：** H2-2、H2-3、H2-5 与 H5-2 已按 ADR-0015 标为 `wontfix`；H4 保留代码但不再扩展。
 
 **当前状态（2026-11-10）：** H1–H4 与 H6 的工程交付已完成；`completed` 不等于发布、全模型兼容或准确率证明。
 
 - H1：Environment/Agent 拆分、Rust 监督、注册表、CP 独占评分与真实模型直连验收完成；hosted CI 在 `b32da25` 通过；最近一次核实的 hosted CI 是 `dd99253`（run `42615843713`，2026-11-09）（[system-acceptance.md](../operations/system-acceptance.md)）。
-- H2：H2-1 pi 适配器与 H2-4 接入章完成；可选 H2-2/H2-3/H2-5 未开工。
+- H2：H2-1 pi 适配器与 H2-4 接入章完成；H2-2/H2-3/H2-5 不做（`wontfix`，ADR-0015）。
 - H3：trial group、读时 pass^k、按组严格提升的策略验证、Experiment 页展示；每 Run 采样 seed（`AGENTOPS_PROVIDER_SEED=per-run`）已落地并有 reference 与 pi 的真实记录（见 H3-3）。
 - H4：OTel GenAI 导出与本地 Phoenix 对端验证。
-- H5：H5-1 文档已按代码修正；H5-2 自标注待人做（`ready-for-human`），H5 学习章等标注完成。
+- H5：H5-1 文档已按代码修正；H5-2 自标注与 H5 学习章不做（`wontfix`，ADR-0015）。
 - H6：README、write-up、Recorded E2E（含 trial group 区块，共 3 个 Recorded E2E 测试）完成。
-- H0：仅剩 H0-1（GitHub About）与 H0-2（命名）两个人工事项，不阻塞其他阶段。
-- 2026-11-08..10 加固：见文末"已知缺口与待办"。
+- H0：仅剩 H0-1（GitHub About）与 H0-2（命名）两个人工事项，推迟到 2027-01-09 检查点之后（ADR-0015），不阻塞其他阶段。
+- 2026-11-08..10 加固：见文末"已知缺口"。
 
-未开工的任务用 `docs/agents/triage-labels.md` 的词。`completed` 表示已经落地，不要重做。
+任务状态用 `docs/agents/triage-labels.md` 的词。`completed` 表示已经落地，不要重做。
 
 ---
 
@@ -30,7 +32,7 @@
 
 ### H0-1 LICENSE 与 GitHub About
 
-- Status: `ready-for-human`（仓库内 LICENSE 已落地；GitHub 设置需人点一次）
+- Status: `ready-for-human`（仓库内 LICENSE 已落地；GitHub 设置需人点一次；推迟到 2027-01-09 检查点之后（ADR-0015））
 - 已完成：根目录 `LICENSE`（MIT）。
 - 尚未做，需仓库管理员在 GitHub 上改：
   - Description：`Self-hosted agent reliability harness: deterministic tool environments, pass^k, and rule-based failure classification for local models.`
@@ -40,7 +42,7 @@
 
 ### H0-2 对外名称
 
-- Status: `ready-for-human`
+- Status: `ready-for-human`（推迟到 2027-01-09 检查点之后（ADR-0015））
 - 产品名仍是 **AgentOps Workbench**。仓库目录不改。
 - 2026-10-17 已查 GitHub 仓库搜索与 PyPI。下面三个名称两边都没有占用，且不含 "AgentOps"：
   1. **leasefence** — 对应租约恢复和 Attempt fencing。优先候选。
@@ -187,14 +189,14 @@ H0 剩余只有 H0-1 的 GitHub 点击和 H0-2 的命名。命名未定不阻塞
 
 ### H2-2 OpenAI Agents SDK 适配器（可选）
 
-- Status: `ready-for-agent`
+- Status: `wontfix`（ADR-0015：功能冻结，不做）
 - 依赖：H1-4。可以整项不做。
 - `MCPServerStreamableHttp` + `OpenAIChatCompletionsModel`，base URL 指向 Ollama。约一个小脚本，不引入第二套评分。
 - 可整项砍掉。
 
 ### H2-3 Codex CLI 适配器（可选）
 
-- Status: `ready-for-agent`
+- Status: `wontfix`（ADR-0015：功能冻结，不做）
 - 依赖：H1-4。可以整项不做。
 - `codex exec --json`，MCP 写在运行时生成的 config 的 `[mcp_servers.*]`。
 - 可整项砍掉。H2-2、H2-3、H2-5 至少留下一个的前提是 H2-1 已完成且还有时间；否则只留 H2-1。
@@ -206,7 +208,7 @@ H0 剩余只有 H0-1 的 GitHub 点击和 H0-2 的命名。命名未定不阻塞
 
 ### H2-5 Claude Code 适配器（可选）
 
-- Status: `ready-for-agent`
+- Status: `wontfix`（ADR-0015：功能冻结，不做）
 - 2026-11-02 由必须降为可选。依赖：H2-1 前置的控制工具发现修订。可以整项不做。
 - 注册 `claude-code.v1`。`claude -p --output-format stream-json`，`--strict-mcp-config` 加运行时生成的 `--mcp-config`。`--tools ""` 关掉内置工具；不要用 `--allowedTools` 充当白名单（它只是自动批准）。`--bare` 跳过个人 hooks、插件与 CLAUDE.md，但认证只认 `ANTHROPIC_API_KEY`。
 - 接本地模型需要 Anthropic Messages 兼容端点；8192 context 可能放不下 Claude Code 的系统提示。2.1.312 的 `--help` 未列 `--max-turns`，使用前实测。
@@ -271,7 +273,7 @@ H0 剩余只有 H0-1 的 GitHub 点击和 H0-2 的命名。命名未定不阻塞
 
 ### H5-2 自标注
 
-- Status: `ready-for-human`（标注必须人做；导出命令可以交给 agent）
+- Status: `wontfix`（ADR-0015：H5 人工标注一致性/校准研究不做；以下为原计划，仅供记录）
 - 用现有 `python -m app.calibration_review` 导出约 40 条终态 Run（时间不够则 20 条）：覆盖 3–4 个 Environment，含本地模型；有外部适配器时各抽几条。
 - 作者在不看 `run_analyses` 的前提下标注。发布混淆矩阵、覆盖率、分歧和偏差，放在 `docs/`，并写明标签是作者自己标的。
 - 验收：六合同 CI 门仍绿；文档里没有“等待独立标注员”作为阻塞项。
@@ -279,7 +281,7 @@ H0 剩余只有 H0-1 的 GitHub 点击和 H0-2 的命名。命名未定不阻塞
 
 ### H5 学习交付
 
-- `docs/learn/05-analyzer-and-calibration.md`（等 H5-2 标注完成后再写；尚未存在）
+- `docs/learn/05-analyzer-and-calibration.md`（不做，ADR-0015；该文件不会写，也尚未存在）
 
 ---
 
@@ -288,7 +290,7 @@ H0 剩余只有 H0-1 的 GitHub 点击和 H0-2 的命名。命名未定不阻塞
 ### H6-1 README
 
 - Status: `completed`（2026-11-07：见 [README.md](../../README.md)）
-- 补：Ollama 30 秒路径、架构图、截图或 GIF、带模型名和 `n`/`k` 的 pass^k、一段“为什么不是 Langfuse”。
+- 补：本地模型快速路径（实际验证过的是 llama.cpp，Ollama 未验证）、架构图、截图或 GIF、带模型名和 `n`/`k` 的 pass^k、一段“为什么不是 Langfuse”。
 
 ### H6-2 Write-up
 
@@ -310,15 +312,22 @@ Trace UI 新功能、annotation queue、数据集管理、多租户、Kubernetes
 
 ---
 
-## 已知缺口与待办
+## 已知缺口
 
-不进 `.scratch/`，也不是 issue；要做时先按 development-standards 开任务。
+不进 `.scratch/`，也不是 issue。Phase 2 已由 ADR-0015 关闭，下面不再是 agent 的待办。
 
-- `tool_priority` patch 字段由候选 Policy 设置，但没有任何 Agent 读取它。
+### 留给作者亲手处理的核心路径练习
+
+由作者在核心路径上手写完成（ADR-0015，计划见 `ROADMAP.md`）。
+
+- **优先先做：** 2026-11-08 pi 记录里 checkout 第 4 个 trial 的 `internal_failure` 是否由下述已修 Runner bug 引起未知，未重跑。它影响 pass^k 数据的可信度。
 - `golden_e2e` 与受控校准采集都不覆盖 order-support。
 - pi 适配器依赖 pi 1.3.0 的 JSONL 事件名，运行时没有版本检查。
-- order-support 成功 Run 得分 0.667：分析器关键词匹配命中了 ledger 文本。H5-2 标注前有意不改。
-- 2026-11-08 pi 记录里 checkout 第 4 个 trial 的 `internal_failure` 是否由下述已修 Runner bug 引起未知，未重跑。
+
+### 已知限制，不修
+
+- `tool_priority` patch 字段由候选 Policy 设置，但没有任何 Agent 读取它。
+- order-support 成功 Run 得分 0.667：分析器关键词匹配命中了 ledger 文本。原先 H5-2 标注前有意不改；H5 已 `wontfix`，该限制保留不修。
 
 ## 2026-11-08..10 加固（已完成）
 

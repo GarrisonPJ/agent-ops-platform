@@ -45,7 +45,7 @@ The first closeout smoke used the wrong executable name `agentops-runner` and ex
 
 - **Delivery baseline:** local validation/commit is not publication or hosted CI. Hosted CI passed on `b32da25` (run `41445179266`) for H1; the latest verified run is `dd99253` (run `42615843713`, 2026-11-09). Neither is a release. The old intentional contract-index delta was committed and the unchanged gate passed; it is not a current blocker.
 - **Real model:** H1-5 is locally accepted with direct persisted success/failure traces and analysis. Four sampled host Runs and one image Run are finite integration evidence, not a pass-rate or universal compatibility claim. Order's diagnostic error-word signals remain visible despite authoritative outcome success; accuracy is not established.
-- **Research:** calibration mechanics cannot support representative accuracy; H5 is future work.
+- **Research:** calibration mechanics cannot support representative accuracy; H5 is not planned ([ADR-0015](../adr/0015-portfolio-positioning-and-feature-freeze.md)).
 - **Safety/platform:** trusted single-host operation is not public/multi-user security, malicious Agent sandboxing, Windows-native Runner support, or exhaustive parser/scheduling equivalence.
 
 Current commands and proxy/toolchain advice: [reliability-and-local-validation.md](reliability-and-local-validation.md). Current architecture: [closed-loop architecture](../agentops_closed_loop_architecture.md). Historical results are not relabeled as current evidence.

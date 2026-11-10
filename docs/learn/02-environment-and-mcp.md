@@ -55,6 +55,8 @@ fixture/reference Agent 交给模型的工具集不变。两个 reserved control
   各 0..10,000,000）。省略或 null 表示 unknown；空对象是有效的 unknown report。
   最新有效 report 替换先前 report，不相加；无效 report 不覆盖。它不是测量得到的 provider telemetry。
 
+> 注:下面关于 failure-analyzer.v3 的这一段属于次要或实验性内容,不在核心路径内(见 ADR-0015)。
+
 [ADR-0013](../adr/0013-h1-analyzer-v3-canonical-diagnostics.md) 将共享诊断分析器升为
 `failure-analyzer.v3`：显式 Agent-reported context 超过 95% 时，证据属于整个 Run，
 `step_index=null`，details 保留 `source=agent_reported`，不能伪装成每步测量。低值、

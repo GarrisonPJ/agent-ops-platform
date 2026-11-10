@@ -92,9 +92,8 @@ and [dated H1-5 record](history/h1-live-model-acceptance-2026-11-01.md).
 
 ## Future architecture, not current features
 
-- **H2:** external Claude/SDK/CLI adapters attached to the same MCP world.
 - **H3 / ADR-0010:** trial groups, unbiased pass^k, group-aware Policy validation and Experiment summary.
 - **H4 / ADR-0011:** optional lossy OTel GenAI projection; RunEvent stays authoritative.
-- **H5:** author-labeled real-run agreement study with stated biases.
+- The project is feature-frozen; see [ADR-0015](adr/0015-portfolio-positioning-and-feature-freeze.md).
 
-These accepted decisions do not mean those modules ship. No H2 work is included in H1 closeout. Kubernetes, Docker socket execution, untrusted code, multi-tenancy, training export, automatic activation, and broader side effects still require a measured need and the [roadmap safety gate](../ROADMAP.md#conditional-safety-gate).
+These accepted decisions do not mean those modules ship. Kubernetes, Docker socket execution, untrusted code, multi-tenancy, training export, automatic activation, and broader side effects still require a measured need and the [roadmap safety gate](../ROADMAP.md#conditional-safety-gate).

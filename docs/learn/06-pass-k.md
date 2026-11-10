@@ -47,6 +47,8 @@ pass^k = C(c, k) / C(n, k)
 - 全部终态且没有取消：`state = complete`，给出 `successes`、pass^1、pass^k、平均分、平均步数。
   平均分里失败按 0 计（不是用失败 Run 的质量分）。
 
+> 注:下面关于前端展示的这一段属于次要或实验性内容,不在核心路径内(见 ADR-0015)。
+
 Experiment 页（`frontend/src/components/TrialGroupsSection.tsx`）只展示这些值；Trace UI 冻结。
 
 ## 5. 组级策略验证
