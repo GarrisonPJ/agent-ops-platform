@@ -38,7 +38,7 @@ Agent stderr 最后一个以换行结尾、不超过 64 字节的行；它与白
 `agent_error_code` 上报，否则什么都不上报（stdout、更早的行、自由文本、过长的行一律丢弃）。
 该码是 Agent 的自述，只写进 Run 的 `metrics`（`agent_error_code` / `agent_error_category`），不改变
 status、分数或成功判定。类别只用于失败分析归因：`provider`（仅基础设施，如 `PROVIDER_UNAVAILABLE`）、
-`environment_connection`（`MCP_*`）、`agent_startup`（`INVALID_SPEC`、`PI_NOT_FOUND`）、
+`environment_connection`（`MCP_*`）、`agent_startup`（`INVALID_SPEC`、`PI_NOT_FOUND`、`PI_VERSION_UNSUPPORTED`）、
 `agent_behavior`（模型自身的结果，如 `PROVIDER_STEP_LIMIT`、`PROVIDER_UNSUPPORTED_TOOL`）。
 模型属于被测 Agent，所以 `agent_behavior` 不会把“零步骤失败”从 planning 归因里摘掉。
 
@@ -142,5 +142,6 @@ spike 时踩到的四个坑决定了 `run` 的写法：
   （`config/agents.external.toml` 是可选注册表）。
 - CI 不安装、不调用 pi；`backend/phase1_tests/test_pi_agent.py` 用假 `pi` 可执行文件，
   其中一条连真实 `env_server` 走完提交。
-- pi 版本固定为 1.3.0；换版本或换模型都要重新验收。可选的 Claude Code、Agents SDK、
+- pi 版本固定为 1.3.0：启动前适配器执行 `pi --version`，不是 1.3.x 就报
+  `PI_VERSION_UNSUPPORTED`，不再启动正式的 pi 进程。换版本或换模型都要重新验收。可选的 Claude Code、Agents SDK、
   Codex 适配器（H2-5、H2-2、H2-3）不做(ADR-0015)。

@@ -72,7 +72,8 @@ and discarded rather than forwarded, so it does not count against
 as the reference loop does. On failure it prints exactly one fixed code as the
 last stderr line, which the Runner reports only if it is on the closed allowlist
 (ADR-0009 H5-era amendment; diagnostics, never a Run outcome):
-`PI_NOT_FOUND`, `PI_PROVIDER_ERROR` (pi exits 0 after failed retries),
+`PI_NOT_FOUND`, `PI_VERSION_UNSUPPORTED` (`pi --version` is not a 1.3.x
+release, or did not answer), `PI_PROVIDER_ERROR` (pi exits 0 after failed retries),
 `PI_SUBMIT_REQUIRED`, `PI_EXIT_NONZERO`, `PI_ABORTED`, `PI_STOP_LENGTH`,
 `AGENT_TIMEOUT` or `AGENT_CANCELLED`. A zero exit is not Run success. pi never
 calls `report_usage`, so token and context figures stay unknown for pi Runs.

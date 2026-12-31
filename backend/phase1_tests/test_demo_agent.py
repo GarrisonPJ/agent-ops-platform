@@ -157,11 +157,64 @@ def test_fault_golden_agent_satisfies_baseline_and_replay_contract() -> None:
     assert scores[1] > scores[0]
 
 
+def test_order_golden_agent_satisfies_baseline_and_replay_contract() -> None:
+    values = runpy.run_path(str(Path(__file__).parents[2] / "scripts" / "golden_e2e.py"))
+    scenario_id = "order-support.v1"
+    config = values["GOLDEN_SCENARIOS"][scenario_id]
+    scenario = require_scenario(scenario_id)
+    assert config["task"] == scenario.metadata.default_task
+    assert config["scenario_params"] == {}
+    scores = []
+    for policy, exit_code, expected_tools in (
+        (None, 1, ["inspect_order"] * 6),
+        (
+            scenario.handler.candidate_policy_patch(),
+            0,
+            ["inspect_order", "authorize_payment", "ship_order", "request_refund", "request_refund",
+             "inspect_order"],
+        ),
+    ):
+        spec = EvaluationSpec(
+            run_id="run-order-1",
+            experiment_id="experiment-order-1",
+            scenario_id=scenario_id,
+            task=config["task"],
+            scenario_params=config["scenario_params"],
+            policy=policy,
+        )
+        result = run_agent(spec)
+        assert result.returncode == exit_code, result.stderr
+        events = [json.loads(line) for line in result.stdout.splitlines()]
+        steps = [item["payload"] for item in events if item["type"] == "step_completed"]
+        assert [step["tool_call"]["name"] for step in steps] == expected_tools
+        score = compute_score(
+            {
+                "status": "success" if exit_code == 0 else "failed",
+                "total_tokens": sum(step["token_prompt"] + step["token_completion"] for step in steps),
+                "steps": [
+                    {
+                        "action": step["tool_call"],
+                        "observation": step["observation"],
+                        "latency_ms": step["latency_ms"],
+                    }
+                    for step in steps
+                ],
+            },
+            assertion_suite=assertion_suite_for_scenario(scenario_id),
+        )
+        if policy is not None:
+            assert score["assertions"]["aggregate"] == 1.0
+        scores.append(score["score"])
+    assert scores[1] > scores[0]
+
+
 @pytest.mark.parametrize(
     ("scenario_args", "expected"),
     [
         (["--scenario", "api-fault-orchestration.v2"], ["api-fault-orchestration.v2"]),
-        ([], ["api-fault-orchestration.v2", "checkout-api-latency.v2", "multi-step-research.v2"]),
+        (["--scenario", "order-support.v1"], ["order-support.v1"]),
+        ([], ["api-fault-orchestration.v2", "checkout-api-latency.v2", "multi-step-research.v2",
+              "order-support.v1"]),
     ],
 )
 def test_golden_cli_supports_fault_scenario(scenario_args, expected, monkeypatch, capsys) -> None:

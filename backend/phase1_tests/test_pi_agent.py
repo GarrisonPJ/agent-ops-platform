@@ -31,6 +31,18 @@ FAKE_PI = '''#!{python}
 import asyncio, json, os, sys, time
 sys.path.insert(0, {backend!r})
 MODE, MARKER, PLAN = {mode!r}, {marker!r}, {plan!r}
+VERSION = {version!r}
+
+if sys.argv[1:] == ["--version"]:
+    record = {{"pid": os.getpid(), "cwd": os.getcwd(), "env": dict(os.environ), "stdin": sys.stdin.read()}}
+    with open(MARKER + ".tmp", "w") as handle:
+        json.dump(record, handle)
+    os.replace(MARKER + ".tmp", MARKER + ".version")
+    if VERSION == "hang":
+        time.sleep(60)
+    print(VERSION, flush=True)
+    print("version diagnostics", file=sys.stderr)
+    sys.exit(1 if VERSION.endswith("!") else 0)
 
 def emit(event):
     print(json.dumps(event), flush=True)
@@ -78,13 +90,13 @@ elif MODE == "hang":
 '''
 
 
-def write_fake_pi(directory: Path, mode: str) -> Path:
+def write_fake_pi(directory: Path, mode: str, version: str = "1.3.0") -> Path:
     marker = directory / "record.json"
     bin_dir = directory / "bin"
     bin_dir.mkdir()
     script = bin_dir / "pi"
     script.write_text(FAKE_PI.format(python=sys.executable, backend=str(ROOT), mode=mode,
-                                     marker=str(marker), plan=PLAN))
+                                     marker=str(marker), plan=PLAN, version=version))
     script.chmod(0o755)
     return marker
 
@@ -311,6 +323,93 @@ def test_invalid_runner_inputs_fail_before_pi(tmp_path: Path, override, code) ->
                             cwd=ROOT, timeout=30, env=adapter_env(tmp_path) | override)
     assert (result.returncode, result.stdout, result.stderr) == (1, b"", code)
     assert not marker.exists()
+
+
+def version_record(tmp_path: Path) -> dict:
+    return json.loads((tmp_path / "record.json.version").read_text())
+
+
+def assert_reaped(pid: int) -> None:
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
+
+
+def run_versioned(tmp_path: Path, version: str) -> tuple[subprocess.CompletedProcess, Path]:
+    marker = write_fake_pi(tmp_path, "stop", version)
+    result = subprocess.run([sys.executable, "-m", "app.pi_agent"], input=spec_line(), capture_output=True,
+                            cwd=ROOT, timeout=30, env=adapter_env(tmp_path))
+    return result, marker
+
+
+@pytest.mark.parametrize("version", ["1.3.0", "1.3.27", " v1.3.0 "])
+def test_supported_pi_version_starts_the_run_in_the_same_environment(tmp_path: Path, version: str) -> None:
+    result, marker = run_versioned(tmp_path, version)
+    assert (result.returncode, result.stderr) == (1, b"PI_SUBMIT_REQUIRED\n")
+    probe, record = version_record(tmp_path), json.loads(marker.read_text())
+    assert (probe["cwd"], probe["env"], probe["stdin"]) == (record["cwd"], record["env"], "")
+
+
+@pytest.mark.parametrize(
+    "version",
+    ["1.6.1", "1.2.9", "2.3.0", "1.30.0", "1.3", "1.3.0-beta.1", "pi 1.3.0", "garbage", "",
+     "1.3.0 " + "x" * 100_000,
+     "1.3.0!"],  # the trailing "!" makes the fake exit non-zero
+    ids=["minor", "older", "major", "long-minor", "short", "pre-release", "named", "garbage", "empty",
+         "flood", "exit"],
+)
+def test_unsupported_pi_version_fails_before_the_run(tmp_path: Path, version: str) -> None:
+    result, marker = run_versioned(tmp_path, version)
+    assert (result.returncode, result.stdout, result.stderr) == (1, b"", b"PI_VERSION_UNSUPPORTED\n")
+    assert not marker.exists()
+    assert not Path(version_record(tmp_path)["cwd"]).parent.exists()
+
+
+@pytest.mark.asyncio
+async def test_hanging_pi_version_times_out_and_is_reaped(tmp_path: Path, monkeypatch, capsys) -> None:
+    marker = write_fake_pi(tmp_path, "stop", "hang")
+    for name, value in adapter_env(tmp_path).items():
+        monkeypatch.setenv(name, value)
+    # Long enough for the fake interpreter to start and record its pid.
+    monkeypatch.setattr(pi_agent, "VERSION_TIMEOUT_SECONDS", 3.0)
+    spec = AgentSpec("t", "checkout-api-latency.v2", 6, 20_000, False, {}, run_id="run-pi")
+    assert await asyncio.wait_for(pi_agent.run(spec), timeout=15) == 1
+    assert capsys.readouterr().err == "PI_VERSION_UNSUPPORTED\n"
+    assert not marker.exists()
+    probe = version_record(tmp_path)
+    assert_reaped(probe["pid"])
+    assert not Path(probe["cwd"]).parent.exists()
+
+
+def test_run_timeout_during_version_check_reaps_pi(tmp_path: Path) -> None:
+    marker = write_fake_pi(tmp_path, "stop", "hang")
+    result = subprocess.run([sys.executable, "-m", "app.pi_agent"], input=spec_line(timeout_ms=3_000),
+                            capture_output=True, cwd=ROOT, timeout=30, env=adapter_env(tmp_path))
+    assert (result.returncode, result.stdout, result.stderr) == (1, b"", b"AGENT_TIMEOUT\n")
+    assert not marker.exists()
+    probe = version_record(tmp_path)
+    assert_reaped(probe["pid"])
+    assert not Path(probe["cwd"]).parent.exists()
+
+
+def test_sigterm_during_version_check_reaps_pi_and_removes_config(tmp_path: Path) -> None:
+    marker = write_fake_pi(tmp_path, "stop", "hang")
+    adapter = subprocess.Popen([sys.executable, "-m", "app.pi_agent"], stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=ROOT,
+                               env=adapter_env(tmp_path))
+    adapter.stdin.write(spec_line())
+    adapter.stdin.close()
+    probe_path = tmp_path / "record.json.version"
+    deadline = time.monotonic() + 8
+    while not probe_path.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    probe = version_record(tmp_path)
+    adapter.send_signal(signal.SIGTERM)
+    adapter.wait(timeout=15)
+    stdout, stderr = adapter.stdout.read(), adapter.stderr.read()
+    assert (adapter.returncode, stdout, stderr) == (1, b"", b"AGENT_CANCELLED\n")
+    assert not marker.exists()
+    assert_reaped(probe["pid"])
+    assert not Path(probe["cwd"]).parent.exists()
 
 
 def test_timeout_kills_pi_and_removes_config(tmp_path: Path) -> None:

@@ -28,6 +28,14 @@ GOLDEN_SCENARIOS = {
         "task": "Stabilize a failing API dependency without exhausting the step budget",
         "scenario_params": {"service": "payments-api"},
     },
+    "order-support.v1": {
+        "name_prefix": "Golden order support",
+        "task": (
+            "Resolve order-1001: inspect it, authorize payment, attempt shipment, then refund "
+            "the failed shipment exactly once and verify the final ledger."
+        ),
+        "scenario_params": {},
+    },
 }
 
 
@@ -105,6 +113,8 @@ def run_golden_loop(api_url: str, scenario_id: str) -> dict:
         raise AssertionError(f"baseline should fail, got {baseline['status']}")
     if scenario_id == "api-fault-orchestration.v2" and baseline["metrics"].get("steps") != 6:
         raise AssertionError("fault baseline should contain exactly 6 persisted steps")
+    if scenario_id == "order-support.v1" and baseline["metrics"].get("steps") != 6:
+        raise AssertionError("order baseline should contain exactly 6 persisted steps")
     assert_persisted_trace(api_url, baseline["id"])
 
     detail = request(api_url, "GET", f"/api/experiments/{experiment['id']}")
@@ -121,6 +131,11 @@ def run_golden_loop(api_url: str, scenario_id: str) -> dict:
             raise AssertionError("fault replay should satisfy all Scenario assertions")
         if replay["metrics"].get("steps") != 3:
             raise AssertionError("fault replay should contain exactly 3 persisted steps")
+    if scenario_id == "order-support.v1":
+        if replay["metrics"].get("assertions", {}).get("aggregate") != 1.0:
+            raise AssertionError("order replay should satisfy all Scenario assertions")
+        if replay["metrics"].get("steps") != 6:
+            raise AssertionError("order replay should contain exactly 6 persisted steps")
     assert_persisted_trace(api_url, replay["id"])
 
     detail = request(api_url, "GET", f"/api/experiments/{experiment['id']}")

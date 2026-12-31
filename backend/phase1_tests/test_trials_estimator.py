@@ -27,6 +27,8 @@ def outcomes(pattern: str, score: float = 0.9, steps: int = 3) -> list[Member]:
 @pytest.mark.parametrize(("n", "c", "k", "expected"), [
     (5, 5, 5, 1.0), (5, 4, 5, 0.0), (5, 3, 2, 3 / 10), (5, 0, 1, 0.0), (1, 1, 1, 1.0), (1, 0, 1, 0.0),
     (20, 10, 3, comb(10, 3) / comb(20, 3)),
+    # C(18, 5) / C(20, 5) = 8568 / 15504 = 21 / 38, worked by hand.
+    (20, 18, 5, 21 / 38), (20, 20, 5, 1.0),
 ])
 def test_estimator_values(n, c, k, expected) -> None:
     assert pass_hat_k(n, c, k) == pytest.approx(expected)
@@ -50,7 +52,7 @@ def test_k_one_is_the_success_rate_and_larger_k_never_increases() -> None:
             assert values == sorted(values, reverse=True)
 
 
-@pytest.mark.parametrize(("n", "c", "k"), [(3, 1, 0), (3, 1, 4), (3, 4, 1), (3, -1, 1), (0, 0, 1)])
+@pytest.mark.parametrize(("n", "c", "k"), [(3, 1, 0), (3, 1, 4), (3, 4, 1), (3, -1, 1), (0, 0, 1), (-1, 0, 1)])
 def test_estimator_rejects_out_of_range(n, c, k) -> None:
     with pytest.raises(ValueError):
         pass_hat_k(n, c, k)

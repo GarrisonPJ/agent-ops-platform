@@ -79,7 +79,7 @@ async def create_claim(client, scenario=SCENARIO):
     return run, claim
 
 
-async def packet(run, *, refund=True, submit=True, refusal=False):
+async def packet(run, *, refund=True, submit=True, refusal=False, logs=True):
     output = io.StringIO()
     session = EnvironmentSession(
         EvaluationSpec.model_validate(run["evaluation_spec"]),
@@ -114,6 +114,8 @@ async def packet(run, *, refund=True, submit=True, refusal=False):
                 {"service": "checkout-api", "query": "payment dependency timeout"},
             ),
         ]
+    if not logs:
+        calls = [call for call in calls if call[0] != "fetch_service_logs"]
     for name, arguments in calls:
         await session.dispatch({"name": name, "arguments": arguments})
     if refusal:
@@ -951,3 +953,31 @@ async def test_recovery_terminal_notification_commits_even_when_claim_finds_othe
             assert await db.get(RunAnalysis, run["id"]) is not None
     finally:
         event_notifier.unsubscribe(run["id"], queue)
+
+
+@pytest.mark.asyncio
+async def test_submitted_but_unsatisfied_assertions_get_default_internal_failure(api):
+    # Diagnosed case: the Agent skipped fetch_service_logs and then submitted.
+    # `internal_failure` is the default label for "submitted but did not satisfy
+    # the assertions", not an infrastructure fault: every execution fact is clean.
+    client, factory = api
+    run, claim = await create_claim(client)
+    events = await packet(run, logs=False)
+    assert (await upload(client, run, claim, events)).status_code == 200
+    body = await assert_terminal(
+        factory, await complete(client, run, claim), expected="failed"
+    )
+    assert body["run"]["score"] == pytest.approx(0.8667, abs=1e-4)
+    sequence = next(
+        item
+        for item in body["run"]["metrics"]["assertions"]["assertions"]
+        if item["type"] == "tool-sequence"
+    )
+    assert sequence["score"] == pytest.approx(2 / 3, abs=1e-4)
+    async with factory() as db:
+        terminal = await db.scalar(
+            select(RunEvent).where(
+                RunEvent.run_id == run["id"], RunEvent.event_type == "run_failed"
+            )
+        )
+    assert terminal.payload["failure_kind"] == "internal_failure"

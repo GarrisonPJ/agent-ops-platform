@@ -2,8 +2,8 @@
 
 The Runner starts this process like any registered Agent: an EvaluationSpec on
 stdin, the loopback Environment MCP endpoint and capability token in the
-environment. It writes a private per-Run pi configuration, runs
-``pi --mode json`` against that Environment and the Runner's
+environment. It writes a private per-Run pi configuration, checks
+``pi --version``, runs ``pi --mode json`` against that Environment and the Runner's
 ``AGENTOPS_PROVIDER_*`` endpoint, and reports only fixed codes.
 
 The adapter never scores and never submits on pi's behalf. It never puts the
@@ -21,6 +21,7 @@ import contextlib
 import json
 import math
 import os
+import re
 import shutil
 import signal
 import sys
@@ -34,6 +35,14 @@ from app.phase1_provider import ProviderError, ProviderSettings
 from app.reference_agent import system_prompt
 
 PI_PROGRAM = "pi"
+# major.minor only: PiOutcome reads JSONL event names that were verified against
+# pi 1.3.0, and a renamed event would be misreported as an Agent failure.
+SUPPORTED_PI_VERSION = (1, 3)
+# `pi --version` prints the bare package version; a leading "v" is tolerated.
+VERSION_PATTERN = re.compile(rb"\s*v?(\d{1,6})\.(\d{1,6})\.\d{1,6}\s*")
+# Room for Node start-up; the Run timeout still bounds the whole adapter.
+VERSION_TIMEOUT_SECONDS = 10.0
+MAX_VERSION_BYTES = 64
 MCP_SERVER = "env"
 PROVIDER = "agentops"
 SUBMIT_TOOL = f"mcp__{MCP_SERVER}__submit_result"
@@ -172,6 +181,38 @@ async def _read_events(stream: asyncio.StreamReader, outcome: PiOutcome) -> None
             pending, oversized = b"", True
 
 
+async def _read_version(process: asyncio.subprocess.Process) -> bytes:
+    assert process.stdout is not None
+    head = b""
+    # Drain to EOF but keep a bounded head, so a noisy child can always be reaped.
+    while chunk := await process.stdout.read(65_536):
+        head = (head + chunk)[: MAX_VERSION_BYTES + 1]
+    await process.wait()
+    return head
+
+
+async def _version_supported(program: str, cwd: Path, environment: dict[str, str]) -> bool:
+    process = await asyncio.create_subprocess_exec(
+        program,
+        "--version",
+        cwd=cwd,
+        env=environment,
+        stdin=asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        output = await asyncio.wait_for(_read_version(process), VERSION_TIMEOUT_SECONDS)
+    except asyncio.TimeoutError:
+        return False
+    finally:
+        await _terminate(process)
+    if process.returncode != 0 or len(output) > MAX_VERSION_BYTES:
+        return False
+    match = VERSION_PATTERN.fullmatch(output)
+    return match is not None and (int(match[1]), int(match[2])) == SUPPORTED_PI_VERSION
+
+
 async def _terminate(process: asyncio.subprocess.Process) -> None:
     if process.returncode is not None:
         return
@@ -225,6 +266,9 @@ async def run(spec: AgentSpec) -> int:
             "AGENTOPS_PROVIDER_API_KEY": settings.api_key,
         }
         try:
+            if not await _version_supported(program, work, environment):
+                _error("PI_VERSION_UNSUPPORTED")
+                return 1
             process = await asyncio.create_subprocess_exec(
                 *pi_argv(program, settings.model, agent_dir / "system.md"),
                 cwd=work,
