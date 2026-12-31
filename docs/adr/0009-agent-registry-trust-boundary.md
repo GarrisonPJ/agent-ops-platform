@@ -176,7 +176,7 @@ stays v3.
   that selects an id, not a new backend.
 - A hostile API client still cannot start a shell.
 - The Runner host is trusted. Running untrusted agent code, or exposing the
-  API beyond a trusted network, still requires the safety gate in
-  `ROADMAP.md`.
+  API beyond a trusted network, still requires the
+  [conditional safety gate](../architecture.md#conditional-safety-gate).
 - `AGENTOPS_AGENT_PROGRAM` remains a break-glass override for local
   debugging and is not the product extension point.

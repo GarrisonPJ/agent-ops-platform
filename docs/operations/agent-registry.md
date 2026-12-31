@@ -28,15 +28,17 @@ process recovery do not prove actual image/volume initialization or replacement.
 `config/agents.recovery.toml` is gate-only operator configuration. The recovery
 overlay selects it on both API and Runner, and the gate explicitly requests
 `recovery-fixture.v1`. It is absent from the normal registry, not a new external
-adapter or H2 extension. Both services are restored to their default registry
+adapter. Both services are restored to their default registry
 after the controlled gate. Child environment variables are deliberately
 allowlisted; the recovery marker uses its fixed local path.
+
+To write your own Agent, see [plug-in-your-agent.md](../plug-in-your-agent.md).
 
 The parser rejects malformed TOML, unknown keys, duplicate or malformed ids,
 and entries outside the shared size limits before any request can create a
 Run.
 
-## External Agent: pi (H2-1)
+## External Agent: pi
 
 `config/agents.external.toml` is an opt-in registry for a host Runner that has
 pi installed. It lists the fixture and reference Agents plus
@@ -52,7 +54,7 @@ Prerequisites on the Runner host:
   `AGENTOPS_PROVIDER_*` and the per-Run variables to Agents.
 - The same `AGENTOPS_PROVIDER_*` settings as the reference Agent. The adapter
   maps base URL, model, API key, `MAX_TOKENS`, `TEMPERATURE`,
-  `REASONING_EFFORT` and `PARALLEL_TOOL_CALLS` into pi's `models.json`. pi
+  `REASONING_EFFORT`, `PARALLEL_TOOL_CALLS` and `SEED` into pi's `models.json`. pi
   applies its own request timeout and retries (three attempts); the
   reference Agent's `TIMEOUT_MS` and `MAX_RETRIES` are not mapped. The Run
   timeout still bounds the whole Agent.
@@ -71,7 +73,7 @@ and discarded rather than forwarded, so it does not count against
 `max_output_bytes`. The adapter stops pi after an accepted `submit_result`,
 as the reference loop does. On failure it prints exactly one fixed code as the
 last stderr line, which the Runner reports only if it is on the closed allowlist
-(ADR-0009 H5-era amendment; diagnostics, never a Run outcome):
+(ADR-0009 amendment; diagnostics, never a Run outcome):
 `PI_NOT_FOUND`, `PI_VERSION_UNSUPPORTED` (`pi --version` is not a 1.3.x
 release, or did not answer), `PI_PROVIDER_ERROR` (pi exits 0 after failed retries),
 `PI_SUBMIT_REQUIRED`, `PI_EXIT_NONZERO`, `PI_ABORTED`, `PI_STOP_LENGTH`,

@@ -9,7 +9,7 @@ group with a cancelled member is never published; success means terminal status
 ``succeeded``, which already requires the registered aggregate >= 1.0.
 
 Read ``app.phase1_service.create_trial_group`` for how groups are created and
-``docs/learn/06-pass-k.md`` for the estimator.
+``docs/adr/0010-trial-groups-and-pass-k.md`` for the estimator.
 """
 
 from __future__ import annotations

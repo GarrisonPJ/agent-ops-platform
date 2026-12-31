@@ -1,7 +1,7 @@
 # Operational fault matrix
 
 Repeatable commands for classifying AgentOps control-plane failures. All
-examples assume the Phase 1 Compose stack is running and the API listens on
+examples assume the Compose stack is running and the API listens on
 `http://127.0.0.1:8000`.
 
 ## Quick probes

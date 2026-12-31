@@ -34,7 +34,7 @@ CASES = {
     ),
 }
 TERMINAL = {"succeeded", "failed", "timed_out", "cancelled"}
-# Registered provider-backed Agents; pi needs config/agents.external.toml (H2-1).
+# Registered provider-backed Agents; pi needs config/agents.external.toml.
 AGENTS = ("reference-openai-compatible.v1", "pi-coding-agent.v1")
 
 

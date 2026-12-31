@@ -1,6 +1,6 @@
 # PostgreSQL Backup and Restore Rehearsal
 
-This runbook covers the Phase 1.3D PostgreSQL custom-format backup and
+This runbook covers the PostgreSQL custom-format backup and
 disposable restore rehearsal. It is an operator procedure, not an API request
 path. The source database must remain available to the application while the
 commands run.
@@ -36,7 +36,7 @@ The command atomically reserves a new output at mode 0600, writes a PostgreSQL
 custom-format dump with owner and privilege restoration disabled, and verifies
 that it is non-empty.
 Store the resulting file according to the organization's retention and
-encryption policy. Phase 1.3D does not implement retention or redaction.
+encryption policy. The backup tooling does not implement retention or redaction.
 
 The same operation can be invoked directly when Make is unavailable:
 

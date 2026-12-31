@@ -1,7 +1,5 @@
 # Evaluation calibration
 
-> **Note:** The H5 human-labelling study will not be done ([ADR-0015](adr/0015-portfolio-positioning-and-feature-freeze.md)). The procedure below is kept as a reference for the existing tooling and the CI calibration check.
-
 ## Scope and status
 
 The failure analyzer is rule-based (`failure-analyzer.v3`). It classifies terminal
@@ -23,31 +21,23 @@ dump/restore, and a strictly bound report. This gate runs in CI
 exporter changes. It proves capture, binding, backup/restore, and report
 mechanics; it does **not** prove accuracy on real agent behavior.
 
-**(b) Agreement study (Phase 2 H5, not done)** — Had it been run, the author would have labelled roughly forty real
-terminal Runs from local models and external agents across three to four
-Environments, using the packet and report CLIs documented below. Publication
-would have included a confusion matrix per dimension, precision/recall/F1, coverage with
-unknowns, a disagreement list with the labeling rule that failed, known biases,
-and a methodology section (sample selection, single self-labeler, correlated
-baseline/replay pairs, no confidence intervals).
+**(b) Agreement with human labels** — You can label real terminal Runs with the
+packet and report CLIs below and compare your labels with the analyzer. The
+repository publishes no such study and no accuracy figure.
 
-**`publishable_accuracy`:** Single-author self-labeling can only reach
-`accuracy_status=provisional_mechanics`. The sidecar uses reviewer status
-`author_self_labeled` and `publishable_accuracy=false`; the validator rejects
-`publishable_accuracy=true` for that status. `publishable` requires an
-independent second labeler: reviewer status `independent_human` or
-`multi_reviewer`, at least two unique reviewer IDs, completed adjudication,
-per-case evidence and uncertainty, and `--require-binding`. Had the author's
-agreement study been run, it would have been published as provisional mechanics with its single-labeler
-limitation stated.
-
-**Frozen mechanics:** Do not add new binding, digest, snapshot-identity, or
-strict-mode behavior; maintain existing contracts only.
+**`publishable_accuracy`:** A single labeler can only reach
+`accuracy_status=provisional_mechanics`. For a person labeling alone, the
+sidecar uses reviewer status `author_self_labeled` and
+`publishable_accuracy=false`; the validator rejects `true` for that status.
+`publishable` requires an independent second labeler: reviewer status
+`independent_human` or `multi_reviewer`, at least two unique reviewer IDs,
+completed adjudication, per-case evidence and uncertainty, and
+`--require-binding`.
 
 | Artifact | Produced by | Purpose |
 | --- | --- | --- |
 | Review packet | `python -m app.calibration_review` | Analysis-blind export of terminal Runs for labeling |
-| Labels JSON | Author or provisional reviewer | Positive and unknown dimension sets per Run |
+| Labels JSON | Human or provisional reviewer | Positive and unknown dimension sets per Run |
 | Review sidecar (v1) | Prepared alongside labels | Binding metadata, reviewer identity, per-case evidence |
 | Bound report | `python -m app.calibration_report --require-binding` | Metrics, coverage, disagreements, `accuracy_status` |
 | Controlled capture manifest | `controlled_calibration_capture` / e2e harness | Six-contract regression gate evidence |
@@ -55,7 +45,7 @@ strict-mode behavior; maintain existing contracts only.
 ## Analyzer regression gate
 
 [ADR-0013](adr/0013-h1-analyzer-v3-canonical-diagnostics.md) adapts the
-shared analyzer to canonical H1 traces: explicit cumulative `agent_reported`
+shared analyzer to canonical traces: explicit cumulative `agent_reported`
 context above 95% produces run-level context evidence (`step_index=null`),
 not measured world-step usage. Low or absent reports add no positive signal.
 Provider errors with zero world calls retain execution evidence without
@@ -63,7 +53,7 @@ inferring planning from missing-tool assertions; assertion results, scores,
 and CP terminal gates stay unchanged. The controlled high/low cases use real
 `report_usage` calls; all six fixed label sets and 2-known/4-unknown context
 coverage remain unchanged. Generate fresh v3 packets, never rewrite historical
-v1/v2 packets. This is an H1 diagnostic integration repair, not the H5 study.
+v1/v2 packets.
 
 `scripts/controlled_calibration_e2e.py` makes the six-case controlled gate
 repeatable without manually provisioning the capture database. Supply
@@ -102,66 +92,13 @@ path.
 
 The `database-recovery` CI job runs this command after its retention tests,
 using a local evidence directory (not in the repository) for artifacts and
-separate temporary databases on the PostgreSQL service. As of commit `8bd2ef0`,
-GitHub Actions on that revision is green, including this job. Contract
-definitions, capture CLI usage, encoded-credential follow-up, and dated
-verification checkpoints are in the
-[calibration evidence log](history/calibration-evidence-log.md).
+separate temporary databases on the PostgreSQL service.
 
-### Local development gate
-
-The absence of human reviewers does not block engineering work. A provisional
-sidecar record in a local evidence directory (not in the repository) is a
-temporary internal gate for a fixed five-case fixture packet. The agent
-reviewed every case against the documented rules and found no label correction
-necessary:
-
-- the two failed six-step baselines repeat identical tool calls and hit
-  `max_steps=6`, so `planning + budget` is accepted provisionally;
-- the three successful three-step Runs show no supported dimension evidence;
-- no Run shows an execution or context positive, so those dimensions remain
-  uncovered rather than validated;
-- packet/label IDs, terminal state, Scenario contracts, event reconstruction,
-  and report mechanics all pass.
-
-This gate is `pass` only for failure-analyzer, trajectory-replay, Scenario
-assertion, recovery-contract, packet/export, schema, and report-mechanics
-regressions on this fixed fixture sample. It may not support precision/recall/F1
-on a representative sample, execution or context coverage, production readiness,
-or claims about real Provider failure distributions.
-
-If agreement-study labels ever replace provisional labels for publication, keep
-this mechanics record as historical evidence; do not rename or promote
-agent-generated provisional labels as independent review.
-
-## Agreement study (Phase 2 H5, not done)
-
-This section describes the study as designed; it is not planned (ADR-0015).
-
-**Goal:** Measure agreement between author labels and the explicitly recorded
-current analyzer revision on
-real Runs (successes and failures), and publish bounded metrics with explicit
-limitations.
-
-**Sample:** About forty terminal Runs across three to four Environments, including
-the reference agent on a local model and at least one external adapter. Include
-both successes and failures. Expect correlated baseline/replay pairs from
-round-robin export strata.
-
-**Procedure:** Export an analysis-blind packet (`python -m app.calibration_review`).
-Label using the rules in **Prepare labels**. Prepare a v1 sidecar with
-reviewer status `author_self_labeled`, per-case evidence and uncertainty, and
-hashes for binding. Run
-`python -m app.calibration_report --require-binding`.
-
-**Publication (in `docs/`):** Confusion matrix per dimension; precision, recall,
-and F1; coverage including unknowns; disagreement list with the labeling rule
-that failed; known biases (single self-labeler, correlated pairs, analysis-blind
-but not outcome-blind packet). Methodology must state author-generated labels; the result is `provisional_mechanics`, not `publishable`.
-
-**Feedback:** Poor agreement should drive separately approved analyzer rule
-changes, a semantic revision bump, and a rerun of the six-contract regression gate. Never tune
-labels to match the analyzer.
+Labels with reviewer status `agent_generated_provisional` are good only for
+regression checks of the analyzer, trajectory replay, assertions, export, schema
+and report mechanics on a fixed sample. They do not support precision, recall or
+F1 claims, coverage claims or claims about real Provider failure distributions,
+and must not be renamed or promoted to independent review.
 
 ## Prepare labels
 
@@ -175,9 +112,9 @@ source.
    the oldest Runs first. Retain the database snapshot and record its digest.
    Check the resulting mix: the tool cannot create missing Provider or failure
    examples.
-2. For the analyzer regression gate and local mechanics checks, use
-   agent-generated provisional labels with `publishable_accuracy=false`. For the
-   agreement study, the author labels the task and sanitized persisted events
+2. For local mechanics checks, use agent-generated provisional labels with
+   `publishable_accuracy=false`. For agreement with human labels, a person
+   labels the task and sanitized persisted events
    without viewing `run_analyses`, score breakdowns, or this command's
    predictions. Mark dimensions that cannot be assessed as unknown. Record
    reviewer identity and method in `provenance`; see **Scope and status** for
@@ -261,7 +198,7 @@ sidecar records the packet snapshot, explicit analyzer revision, packet-file
 SHA-256, labels-file SHA-256,
 one identity row per Run (`scenario_id`, `execution_mode`, `kind`, and `task`),
 reviewer status and method, evidence/uncertainty, and adjudication status.
-A single-author agreement study uses reviewer status `author_self_labeled` and
+A single human labeler uses reviewer status `author_self_labeled` and
 sets adjudication to `not_applicable`: there is no second reviewer. Provisional mechanics sidecars stay `pending`.
 Each packet case records a canonical `trajectory_sha256` derived from its
 sanitized trajectory and an `event_stream_sha256` fidelity digest derived from
@@ -337,10 +274,24 @@ Recompute the corresponding file hash if the packet or labels change, including
 any `unknown_dimensions` edit, and review the sidecar's case metadata again.
 The existing labels-file digest covers the exact bytes; no packet or sidecar
 schema change is needed. Provisional artifact sets support engineering
-verification while agreement-study labeling proceeds.
+verification; they are not human review.
 
-The dimension labeling table and demo examples are in the
-[calibration evidence log](history/calibration-evidence-log.md).
+## Labeling rubric
+
+Do not look at `run_analyses` first.
+
+| Dimension | Positive when | Unknown when |
+|---|---|---|
+| `planning` | Wrong tool, or the same tool and arguments repeat with no progress | The trace is too thin to judge the choice |
+| `execution` | Tool error, HTTP 4xx/5xx, Provider error, or timeout evidence | No observation describes an error and none was expected |
+| `context` | Truncation, or context-window ratio above 0.95 | No context measurement was stored |
+| `budget` | Step or token budget exhausted without success | Limits were not on the spec |
+
+A dimension in neither set is an assessed negative. Empty measurements are
+unknown, not a confirmed negative. Disagreement between these rules and the
+analyzer is a finding; do not edit a label to match the analyzer. If agreement
+is poor, change the analyzer rules, bump the analyzer revision and rerun the
+six-contract regression gate.
 
 ## Generate the report
 
@@ -375,19 +326,14 @@ metrics dictionaries keep their structure; the report adds the stable top-level
 
 Coverage reports `known_count`, `unknown_count`, `total_count`, and `ratio`
 (`known_count / total_count`) for each dimension and for micro (the six
-controlled contracts expect context 2 known / 4 unknown and micro 20 / 4; see
-the evidence log). Unknown coverage must remain visible even when assessed-pair metrics show
+controlled contracts expect context 2 known / 4 unknown and micro 20 / 4). Unknown coverage must remain visible even when assessed-pair metrics show
 perfect agreement. No event payloads are printed; `event_stream_sha256` binds
 the persisted stream without placing its raw payload in the packet. Review the
 Run IDs and provenance before sharing a report.
 
 The packet is analysis-blind (not outcome-blind): trajectory metadata can reveal
 outcomes. The command verifies structure and binding; synthetic fixtures test
-mechanics only. Publish agreement-study metrics only with methodology, sample
-selection, the single-author limitation (`provisional_mechanics`, no
-inter-rater agreement), and coverage or correlation limits documented in `docs/`.
-
-## History
-
-Dated captures, verification checkpoints, mechanics demos, and label examples
-are preserved in [calibration evidence log](history/calibration-evidence-log.md).
+mechanics only. Report agreement metrics only with the methodology, sample
+selection, the single-labeler limitation (`provisional_mechanics`, no
+inter-rater agreement), and coverage and correlation limits (baseline and replay
+Runs are correlated).

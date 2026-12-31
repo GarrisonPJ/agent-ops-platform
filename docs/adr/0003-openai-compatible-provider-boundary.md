@@ -94,7 +94,7 @@ integration, not model accuracy, universal compatibility, or a pass-rate claim.
 Trial groups (ADR-0010) assume independent trials. The installed llama.cpp
 endpoint pins a default sampler seed, so identical requests return identical
 output even at temperature 1. Every reference-Agent trial was then a copy of
-one trajectory (`docs/history/h3-pass-k-temp1-2026-11-05.md`). Operator decision
+one trajectory (observed 2026-11-05). Operator decision
 (2026-11-05): add one more optional Runner-only setting, `AGENTOPS_PROVIDER_SEED`:
 
 - unset or blank: no `seed` field, the existing request shape;

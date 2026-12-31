@@ -69,4 +69,4 @@ Phase 1.4 implemented versioned identity and the controlled assertion
 vocabulary. ADR-0012 later approved the incompatible H1 canonical v2
 cutover; it does not authorize migration, rescoring, or deletion of historical
 data. The current contributor procedure is
-[scenario-development.md](../agents/scenario-development.md).
+[scenario-development.md](../scenario-development.md).

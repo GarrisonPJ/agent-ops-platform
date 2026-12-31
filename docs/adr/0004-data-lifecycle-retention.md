@@ -7,7 +7,7 @@
 
 RunEvents, analyses, Runner records, Runs, and Policies are one evidence graph.
 Deleting individual rows would make a Trace, Replay, or Policy decision appear
-valid while removing the facts that justify it. The roadmap also requires an
+valid while removing the facts that justify it. The project also requires an
 operator retention command, while the existing domain wording named FastAPI as
 the only PostgreSQL writer.
 

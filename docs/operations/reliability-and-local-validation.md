@@ -1,6 +1,6 @@
 # Reliability and Local Validation
 
-This runbook covers the current Phase 1 + H1 reliability checks useful during a
+This runbook covers the reliability checks useful during a
 local or trusted-intranet deployment. It describes the behavior currently
 implemented by the API, Runner, and Compose stack. It does not turn the
 single-machine deployment into a multi-tenant or public service.
@@ -175,8 +175,7 @@ WSL run; use CI or a Linux Node 22 installation.
 Use a fresh isolated Compose project for build/runtime checks. Network registry
 availability is environment-dependent. A standard Dockerfile build, an offline-
 derived image, a source-mounted override, and a cold-cache build are different
-claims. Dated results belong in [history](../history/README.md), not in this
-procedure as a permanent current baseline.
+claims.
 
 The Runner installs its Python protocol dependencies from
 `runner-requirements.lock`. When updating `backend/uv.lock`, refresh the pinned
@@ -190,12 +189,6 @@ binary wheels with bounded pip timeout/retries. Its Rust stage uses
 sources enter that stage, so edits to the Python dependency lock or runtime
 instructions preserve the Rust build cache. Python application code is copied
 after dependency installation.
-
-The H1 standard Runner network build succeeded locally on 2026-10-31; the
-closeout rebuild refreshed Rust after the P2 fixes using the same Dockerfile
-and cached dependency layers. Actual volume initialization/replacement was
-checked separately. This is not cold-cache, fresh-base, hosted CI, cross-platform
-or live-model evidence. The later H1-5 image rebuild and direct live-model run are separate evidence in the [dated record](../history/h1-live-model-acceptance-2026-11-01.md). Current limits: [system-acceptance.md](system-acceptance.md).
 
 Provider fake-server tests must not be sent through an inherited corporate
 proxy. Inherited proxy variables have caused fake-server loopback timeouts. Prefer a
@@ -269,8 +262,6 @@ Golden checks.
 
 ## Repeat the PostgreSQL calibration gate
 
-Note: the failure analyzer is now secondary or experimental content ([ADR-0015](../adr/0015-portfolio-positioning-and-feature-freeze.md)); this check still runs in CI.
-
 Use a dedicated PostgreSQL test service with a `CREATEDB` role and provide its
 `DATABASE_URL` in SQLAlchemy async format, `postgresql+asyncpg://`, through a
 protected environment. Matching `pg_dump` and
@@ -313,32 +304,11 @@ leftover owned databases.
 
 The `database-recovery` CI job runs the same harness after the PostgreSQL
 retention checks, with a five-minute step timeout and output under a fresh path
-in the CI workspace (local evidence directory semantics; not committed to the
-repository). Its artifact upload retains only that directory for seven days on
-success or failure. GitHub Actions on `8bd2ef0` passed this job with the other
-five workflow jobs. See the
-[calibration procedure](../evaluation-calibration.md) for the controlled cases
-and retained evidence.
-
-At the earlier 2026-10-15 checkpoint, the host-run gate passed with artifacts in
-a local evidence directory (not in the repository).
-The evidence directory's `local-verification.json` records zero remaining harness
-UUID databases and zero credential matches across 29 artifact files.
-`backend-full.log` records `256 passed in 31.89s`, with no skips. The existing
-backup/restore compatibility rehearsal also passed; `legacy-recovery.log` and
-`legacy-cleanup.json` record its result, owned database cleanup, and preservation
-of pre-existing databases. These local checks cover that checkpoint; the earlier standard-image acceptance
-remains tied to its earlier source snapshot. GitHub Actions on `8bd2ef0`
-subsequently passed all six jobs.
-
-The later encoded-credential gate and final full-suite evidence are indexed in a
-local evidence directory (not in the repository), alongside separate local
-reproductions of the backend and recovery CI steps. The backend job leaves
-`RETENTION_POSTGRES_URL` unset and skips two PostgreSQL modules; the recovery job
-enables and passes their ten tests. The dated summary is in the
-[calibration evidence log](../history/calibration-evidence-log.md#mechanics-checkpoints).
-These local command
-reproductions are distinct from hosted CI and earlier image acceptance.
+in the CI workspace (not committed to the repository). Its artifact upload
+retains only that directory for seven days on success or failure. The backend
+CI job leaves `RETENTION_POSTGRES_URL` unset, so the PostgreSQL-only tests are
+skipped there; `database-recovery` sets it and runs them. See the
+[calibration procedure](../evaluation-calibration.md) for the controlled cases.
 
 ## Evidence and escalation
 

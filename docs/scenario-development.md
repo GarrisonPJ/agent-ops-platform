@@ -2,7 +2,6 @@
 
 This guide describes the current canonical split, following ADR-0006/0007/0008/0012.
 Protocol v1 retains the field name `scenario_id`; prose calls the world an Environment.
-Adding another world is separate scoped work, not implicit authorization to expand H1 or H2.
 
 ## 1. Version and register the world
 
@@ -78,10 +77,12 @@ Agent sends the same Environment tool definitions to an explicitly configured lo
 OpenAI-compatible Provider. Neither imports world/scoring/CP internals nor emits
 trusted RunEvents. Never silently run fixture decisions in Provider mode.
 
-A new fixture script needs its own reviewed Agent-side decision flow. Candidate policy
+A new fixture script needs its own reviewed Agent-side decision flow. The bundled
+Agents accept only the ids in `CANONICAL_SCENARIOS`, and Policy tool priorities
+only the names in `POLICY_TOOLS` (both in `fixture_agent.py`). Candidate policy
 patches must remain typed, bounded and within `ALLOWED_POLICY_TOOLS`; instruction-only
-patches need not expand the allowlist. Do not add external adapter support as part of
-this guide; that is H2.
+patches need not expand the allowlist. External Agents are a separate topic; see
+[plug-in-your-agent.md](plug-in-your-agent.md).
 
 ## 5. Wire contracts and workbench
 
@@ -94,8 +95,8 @@ this guide; that is H2.
    bounded durable tool/argument projection as well as any policy allowlist change.
 4. `GET /api/scenarios` exposes metadata. Update recorded workbench fixtures/handlers;
    do not invent aliases in frontend fallback logic.
-5. Update `CONTEXT.md`, the scoped task and Chinese learning chapter. A semantic
-   boundary change needs an ADR before implementation.
+5. Update `CONTEXT.md`. A semantic boundary change needs an ADR before
+   implementation.
 
 ## 6. Verification checklist
 

@@ -1,4 +1,4 @@
-# Opt-in registry for a host Runner that has pi installed (H2-1).
+# Opt-in registry for a host Runner that has pi installed.
 # Select it on both API and Runner with AGENTOPS_AGENT_REGISTRY; the default
 # config/agents.toml stays fixture/reference only because the Runner image
 # has no pi.

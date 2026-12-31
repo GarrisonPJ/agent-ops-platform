@@ -1,6 +1,6 @@
 # AgentOps Closed-Loop Architecture
 
-Current integration: Phase 1 workflow + H1 Environment/Agent split. Final delivery acceptance is separate; see [system acceptance](operations/system-acceptance.md). This document explains ownership, not task status; [phase2-tasks.md](agents/phase2-tasks.md) is the task source of truth.
+This document explains who owns what. To add an Agent, see [plug-in-your-agent.md](plug-in-your-agent.md); to add an Environment, see [scenario-development.md](scenario-development.md).
 
 ## One Run
 
@@ -52,9 +52,9 @@ flowchart LR
 
 Current worlds: `checkout-api-latency.v2`, `multi-step-research.v2`, `api-fault-orchestration.v2`, `order-support.v1`. The three retired world v1 IDs fail closed; protocol `schema_version=1` and Agent `.v1` identities are different version axes. No aliases, historical migration/rescoring, or automatic deletion are authorized (ADR-0012).
 
-Normal Agents: `fixture-agent.v1` and `reference-openai-compatible.v1`. Omission selects by execution mode; an explicit ID wins and unknown explicit IDs never fall back to the break-glass override. `recovery-fixture.v1` belongs only to the explicit gate registry, not the normal product registry or H2.
+Normal Agents: `fixture-agent.v1` and `reference-openai-compatible.v1`. Omission selects by execution mode; an explicit ID wins and unknown explicit IDs never fall back to the break-glass override. `recovery-fixture.v1` belongs only to the explicit gate registry, not the normal product registry.
 
-World tool surfaces and assertion onboarding: [contributor guide](agents/scenario-development.md). Agent deployment: [registry runbook](operations/agent-registry.md).
+World tool surfaces and assertion onboarding: [contributor guide](scenario-development.md). Agent contract: [plug in your own Agent](plug-in-your-agent.md). Agent deployment: [registry runbook](operations/agent-registry.md).
 
 ## Success and evidence
 
@@ -72,28 +72,34 @@ The scoring trajectory includes all persisted world attempts, including rejected
 - Capacity/per-Run lock opens atomically reject symlinks, validate regular-file descriptors/owner/mode, and never truncate. The directory/host is trusted; this is not malicious same-user isolation.
 - Four output streams share a bounded total. One cancellation-safe JSONL reader retains prefixes across main/final phases; a retained incomplete tail cannot become eligible even after accepted submit. Clean EOF or unexpected natural Environment exit is not planned teardown.
 - TERM → shared two-second grace → KILL is child-group cleanup. A healthy Environment may be deliberately torn down after valid facts; that exception never overrides timeout, cancellation, lease/output failure or abnormal Agent/Environment failure.
-- Simultaneously ready `select!` failures are not a proven universal precedence order. Tests prove specific barriers/outcomes, not exhaustive schedules/platforms. Runner daemon shutdown is separate from child-group cleanup; historical bounded Compose stop exit 137 does not establish graceful daemon termination.
+- Simultaneously ready `select!` failures are not a proven universal precedence order. Tests prove specific barriers/outcomes, not exhaustive schedules/platforms. Runner daemon shutdown is separate from child-group cleanup; a bounded Compose stop can exit 137, so graceful daemon termination is not established.
 
-See [ADR-0002](adr/0002-runner-recovery.md), [ADR-0008](adr/0008-environment-mcp-server-and-env-side-capture.md), and [Chinese lifecycle chapter](learn/01-run-lifecycle.md).
+See [ADR-0002](adr/0002-runner-recovery.md), [ADR-0008](adr/0008-environment-mcp-server-and-env-side-capture.md).
 
-## Diagnostics and acceptance limits
+## Diagnostics and evidence limits
 
 ADR-0013 changes only run-level explicit context evidence (strictly above 95%, Agent-reported) and suppresses assertion-derived planning for zero-world-call explicit Provider failure. Scoring, labels and terminal gates are unchanged. Fresh v3 packets bind actual event/trajectory facts; historical packets are not relabeled. Six controlled contracts plus real PostgreSQL dump/restore remain `provisional_mechanics`, `publishable_accuracy=false`, not general accuracy.
 
 Host tests, ASGI calibration, standard network builds, offline-derived images,
 actual volume replacement, browser recording, hosted CI and live models establish
-different things. H1-5 now has finite direct acceptance for an already installed
-Swift/llama.cpp endpoint, while fixture/fake-Provider CI remains deterministic and
-fake results are not relabeled as live results. The direct run set is not a pass-rate,
-accuracy, universal compatibility or public-deployment claim. Procedures:
+different things. CI uses fixture and fake-Provider execution only. Live-model
+checks against a local llama.cpp endpoint are a finite set of direct Runs, not a
+pass-rate, accuracy, universal compatibility or public-deployment claim. Procedures:
 [validation](operations/reliability-and-local-validation.md),
-[calibration](evaluation-calibration.md), [local model](operations/local-model.md),
-and [dated H1-5 record](history/h1-live-model-acceptance-2026-11-01.md).
+[calibration](evaluation-calibration.md) and [local model](operations/local-model.md).
 
-## Future architecture, not current features
+## Trials and trace export
 
-- **H3 / ADR-0010:** trial groups, unbiased pass^k, group-aware Policy validation and Experiment summary.
-- **H4 / ADR-0011:** optional lossy OTel GenAI projection; RunEvent stays authoritative.
-- The project is archived; see [ADR-0016](adr/0016-archive-the-project.md).
+- [ADR-0010](adr/0010-trial-groups-and-pass-k.md): trial groups, unbiased pass^k, group-aware Policy validation and Experiment summary (`backend/app/trials.py`).
+- [ADR-0011](adr/0011-otel-genai-export.md): optional lossy [OTel GenAI export](operations/otel-export.md); RunEvent stays authoritative.
 
-These accepted decisions do not mean those modules ship. Kubernetes, Docker socket execution, untrusted code, multi-tenancy, training export, automatic activation, and broader side effects still require a measured need and the [roadmap safety gate](../ROADMAP.md#conditional-safety-gate).
+Kubernetes, Docker socket execution, untrusted code, multi-tenancy, training export, automatic activation, and broader side effects are not features. They require a measured need and the safety gate below.
+
+## Conditional safety gate
+
+Before enabling side-effecting tools, untrusted external endpoints or accounts, or shared or public operation:
+
+- write a threat-model ADR;
+- add authentication, authorization, audit records, secret redaction and resource limits;
+- define a PreToolUse decision boundary with explicit allow, block and escalation semantics;
+- test SSRF, command injection, cross-tenant access, cancellation and budget enforcement.

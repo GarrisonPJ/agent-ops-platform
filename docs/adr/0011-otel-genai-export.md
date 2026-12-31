@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-10-17
 - Implementation: Phase 2 H4, integrated: `backend/app/otel_export.py`, off
-  unless `AGENTOPS_OTEL_EXPORT=1` (see `docs/learn/07-otel-mapping.md`). Not in
+  unless `AGENTOPS_OTEL_EXPORT=1` (see `docs/operations/otel-export.md`). Not in
   code at the historical `8bd2ef0`.
 - Depends on: [ADR-0008](0008-environment-mcp-server-and-env-side-capture.md)
 
@@ -36,7 +36,7 @@ from the standard `OTEL_EXPORTER_OTLP_ENDPOINT` and
 `OTEL_EXPORTER_OTLP_PROTOCOL` variables. The control plane performs the
 export; the Runner does not open a second telemetry channel.
 
-The mapping document (`docs/learn/07-otel-mapping.md`, written in H4) pins
+The mapping document (`docs/operations/otel-export.md`) pins
 the `semantic-conventions-genai` commit it was checked against and states
 that the convention is Development. Attribute renames are a docs-and-mapper
 change, not a RunEvent migration.

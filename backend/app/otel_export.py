@@ -9,7 +9,7 @@ Invariant: export is off unless ``AGENTOPS_OTEL_EXPORT=1``, lossy, never read
 back, and cannot change a Run. Failures are logged with a fixed message. Spans
 carry no credentials, Provider URLs, tool arguments, observations or reasoning.
 
-Read ``docs/learn/07-otel-mapping.md`` next for the attribute table and the
+Read ``docs/operations/otel-export.md`` next for the attribute table and the
 pinned semantic-conventions revision.
 """
 

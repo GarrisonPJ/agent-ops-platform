@@ -6,12 +6,10 @@ The repository is `agent-ops-platform`; the product qualifier distinguishes it f
 
 ## Status
 
-**Archived as of 2026-12-30** ([ADR-0016](docs/adr/0016-archive-the-project.md)); no further work is planned. This was a personal learning project and portfolio piece, not a product ([ADR-0015](docs/adr/0015-portfolio-positioning-and-feature-freeze.md)).
+Archived; no further development is planned. Most of the code was written by coding agents.
 
-- Core path: Run lifecycle; lease, fencing and crash recovery in the Rust runner; the Environment and Agent contract; trials and pass^k.
-- Secondary and experimental (code kept, not extended): failure analyzer, Policy and replay, OTel export, frontend.
-
-Most of the code was written by coding agents under the author's direction. A planned stage in which the author would rework the core path by hand ended unfinished; see [ROADMAP.md](ROADMAP.md).
+- **Core path:** Run lifecycle; lease, fencing and crash recovery in the Rust Runner; the Environment and Agent contract; trials and pass^k.
+- **Secondary, experimental:** failure analyzer, Policy and replay, OTel export, frontend.
 
 ```text
 Experiment → Baseline → Trace → Analysis → Candidate Policy
@@ -64,7 +62,7 @@ You need an **already installed**, operator-managed OpenAI-compatible endpoint; 
 
 This is the setup the acceptance runs exercised: a Windows-native llama.cpp service. **Ollama is not verified by this repo's acceptance runs.** An untested example: `AGENTOPS_PROVIDER_BASE_URL=http://127.0.0.1:11434/v1` with `AGENTOPS_PROVIDER_MODEL=qwen3:8b`.
 
-`127.0.0.1` refers to the Runner's network namespace: a container needs a separately verified route to a Windows/host service. Do not broaden listening or disable firewalls to make it work. Start with modest context/concurrency; VRAM includes weights **and** KV cache. The [local-model runbook](docs/operations/local-model.md) covers direct setup, bounded generation settings and `scripts/local_model_acceptance.py`; the [dated record](docs/history/h1-live-model-acceptance-2026-11-01.md) states actual llama.cpp results. CI uses fake Providers and never downloads models.
+`127.0.0.1` refers to the Runner's network namespace: a container needs a separately verified route to a Windows/host service. Do not broaden listening or disable firewalls to make it work. Start with modest context/concurrency; VRAM includes weights **and** KV cache. The [local-model runbook](docs/operations/local-model.md) covers direct setup, bounded generation settings and `scripts/local_model_acceptance.py`. CI uses fake Providers and never downloads models.
 
 ## Agents
 
@@ -74,9 +72,9 @@ This is the setup the acceptance runs exercised: a Windows-native llama.cpp serv
 |---|---|
 | `fixture-agent.v1` | Deterministic MCP decisions; default fixture/CI path |
 | `reference-openai-compatible.v1` | MCP tool loop using Runner-only OpenAI-compatible configuration |
-| `pi-coding-agent.v1` | External pi 1.3.0 on a host Runner; opt-in registry (`config/agents.external.toml`), see [plug in your agent](docs/learn/03-plug-in-your-agent.md) |
+| `pi-coding-agent.v1` | External pi 1.3.x (verified with 1.3.0) on a host Runner; opt-in registry (`config/agents.external.toml`); other versions are refused |
 
-Omitted `agent_id` selects by `execution_mode`; explicit registered IDs win and unknown IDs fail closed. The browser cannot supply argv, Provider URLs, models, or credentials. See the [registry runbook](docs/operations/agent-registry.md).
+Omitted `agent_id` selects by `execution_mode`; explicit registered IDs win and unknown IDs fail closed. The browser cannot supply argv, Provider URLs, models, or credentials. To add your own, see [plug in your Agent](docs/plug-in-your-agent.md) and the [registry runbook](docs/operations/agent-registry.md).
 
 ## Architecture and trust
 
@@ -103,7 +101,7 @@ flowchart LR
 - Provider usage remains Agent-reported; missing telemetry stays unknown. Credentials, endpoint values, and hidden reasoning are not persisted.
 - Policy activation always requires successful positive replay, eligible RegressionCase success, and explicit human action.
 
-See [domain invariants](CONTEXT.md), [architecture](docs/agentops_closed_loop_architecture.md), and [ADRs](docs/adr/).
+See [domain invariants](CONTEXT.md), [architecture](docs/architecture.md), and [ADRs](docs/adr/).
 
 ## Screenshots
 
@@ -120,32 +118,36 @@ Recorded Preview, dark theme, no backend.
 ![Experiment detail](docs/screenshots/current-experiment-detail.png)
 ![Run: Improve](docs/screenshots/current-run-improve.png)
 
-## pass^k result: read with care
+## pass^k example
 
-These results are a **method demonstration**, not a benchmark: four built-in Environments with one task each, one local model, n = 5.
+pass^k is the chance that k independent trials all succeed, estimated without bias as `C(c, k) / C(n, k)` from c successes in n trials (the estimator comes from τ-bench; see [ADR-0010](docs/adr/0010-trial-groups-and-pass-k.md)).
 
-One model, one endpoint: the Windows llama.cpp service (build `b12018`), alias `swift-1.5-27b-iq3xxs`, context 8192. Each cell is one trial group with **n = 5** trials and **k = 5**, Environment seed 42, fresh PostgreSQL, host control plane and Rust Runner. Main example: `temperature=1`, `max_tokens=256`, `reasoning_effort=none`, `parallel_tool_calls=false`, and a per-Run sampler seed (`AGENTOPS_PROVIDER_SEED=per-run`), `reference-openai-compatible.v1`, run on 2026-11-07 ([record](docs/history/h3-pass-k-seed-2026-11-07.md)):
+This table is a **method demonstration, not a benchmark**: one task per Environment, one local model, n = 5, k = 5, Environment seed 42. Setup: Windows llama.cpp `b12018`, `swift-1.5-27b-iq3xxs`, context 8192, `reference-openai-compatible.v1`, `temperature=1`, `max_tokens=256`, `reasoning_effort=none`, `parallel_tool_calls=false`, `AGENTOPS_PROVIDER_SEED=per-run`, run on 2026-11-07.
 
-| Agent | Environment | successes | pass^1 | pass^5 | distinct trajectories |
-|---|---|---|---|---|---|
-| reference | research | 5/5 | 1.0 | 1.0 | 1 |
-| reference | fault | 2/5 | 0.4 | 0.0 | 3 |
-| reference | checkout | 0/5 | 0.0 | 0.0 | 1 |
-| reference | order | 5/5 | 1.0 | 1.0 | 1 |
+| Environment | successes | pass^1 | pass^5 | distinct trajectories |
+|---|---|---|---|---|
+| research | 5/5 | 1.0 | 1.0 | 1 |
+| fault | 2/5 | 0.4 | 0.0 | 3 |
+| checkout | 0/5 | 0.0 | 0.0 | 1 |
+| order | 5/5 | 1.0 | 1.0 | 1 |
 
-With independent sampling the fault trials diverged into 3 trajectories (before, 0/5 with 1 trajectory). Research, checkout and order still produced one trajectory per group, so on those tasks the model's choices are stable rather than copies caused by the seed. Fault shows pass^1 0.4 against pass^5 0.0: occasional success is not reliable success.
+- **Occasional success is not reliable success:** fault has pass^1 0.4 but pass^5 0.0.
+- **Repeated trials must be independent.** At temperature 0 every measured group repeated one trajectory, so pass^5 only repeated pass^1. At temperature 1 the server's fixed default sampler seed still produced copies for the reference Agent. `per-run` gives each Run its own seed.
 
-**Temperature 0 overstates reliability.** At temperature 0 every group repeated one trajectory, so pass^5 equals pass^1 ([record](docs/history/h3-pass-k-live-2026-11-04.md)): reference research 5/5 and fault 0/5, pi research 5/5 and fault 5/5, all with pass^5 equal to pass^1. At temperature 1 the server's pinned default sampler seed still made the reference Agent's trials copies ([record](docs/history/h3-pass-k-temp1-2026-11-05.md)). The per-Run seed is what gives independent trials. All of this is one model, one Environment seed and n = 5: not pass rates, not accuracy results, and not evidence about other models. See [pass^k](docs/learn/06-pass-k.md).
+## Related tools
 
-## Why not Langfuse/Phoenix?
+Langfuse, Phoenix and Braintrust store and render traces, datasets and replay diffs; Inspect is a mature evaluation framework. This project does not replace them or claim to be better. It focuses on the execution plane: leases, fencing and crash recovery. Its optional [OTel export](docs/operations/otel-export.md) lets those tools read the traces.
 
-Langfuse, Phoenix, Braintrust and similar products already store and render traces, datasets and replay diffs well, and this project does not rebuild a trace UI. This project was built to learn about execution-plane problems: leases, fencing and crash recovery. For evaluation work, existing frameworks such as Inspect are the better choice, and this project does not claim to be better than them or than the observability platforms. The pass^k estimator is borrowed from τ-bench. When enabled, the Control Plane exports OTel GenAI spans (off by default; see [OTel export](docs/operations/otel-export.md)), so those tools can consume the traces. One Run's trace was received by a local Phoenix (root `invoke_agent` span plus 8 `execute_tool` children; local Phoenix needed `PHOENIX_ENABLE_AUTH=false`); see [OTel mapping](docs/learn/07-otel-mapping.md) and `docs/screenshots/otel-phoenix.png`. This project no longer presents itself as a general evaluation platform.
+## Known limitations
 
-## Current scope
-
-H1 provides separate Environment/MCP and fixture/reference Agent processes, Rust supervision with lease/Attempt fencing, an operator TOML Agent registry, CP-owned scoring/completion, and four built-in Environments. Protocol v1 retains `scenario_id`; the three canonical worlds use **v2**, while `order-support.v1` keeps its own identity. Retired world v1 IDs are rejected, not aliased or migrated.
-
-**H1 local engineering and real-model integration acceptance are complete**: the installed Windows llama.cpp service completed research and stateful order Runs through the reference Agent; checkout/fault failures are retained. Hosted CI passed on `b32da25` for H1; the latest verified hosted CI run is `dd99253` (run `42615843713`, 2026-11-09). This is not universal model compatibility, release, cold-cache, cross-platform, or public-deployment acceptance. **H2-1 is complete** (`pi-coding-agent.v1`). **H3 is complete** (trial groups with pass^k on the Experiment page, `POST /api/experiments/{id}/trials`). **H4 is complete** (optional OTel GenAI span export, verified against a local Phoenix). The H5 self-labeled agreement study will not be done (wontfix, ADR-0015): the labeling would have been a human step, so calibration stays a deterministic six-contract mechanics gate (`provisional_mechanics`), **not a published accuracy result**. The other optional external adapters (H2-2/H2-3/H2-5) are not built and are wontfix. The GitHub About text and the public name (H0-1, H0-2) are wontfix (ADR-0016). Known limitations are listed in the [roadmap](ROADMAP.md). See [tasks](docs/agents/phase2-tasks.md), [roadmap](ROADMAP.md), [ADR-0011](docs/adr/0011-otel-genai-export.md) for interoperability, and [acceptance boundaries](docs/operations/system-acceptance.md).
+- Single user on one trusted host. The Compose database credentials are for local use only.
+- `internal_failure` is also the default label for a Run that submitted without satisfying its assertions. Read the assertions to tell that apart from an internal fault.
+- The failure analyzer is checked by a deterministic six-contract regression gate (`provisional_mechanics`). That is not an accuracy figure.
+- A successful order-support Run scores 0.667, because analyzer keyword matching hits ledger text.
+- Controlled calibration capture does not cover order-support.
+- No Agent reads the Policy field `tool_priority`.
+- The Environment cannot see inside an Agent; the analyzer reports those dimensions as `unknown`.
+- `supervise_attempt` in the Runner is one function of about 800 lines.
 
 ## Recorded Preview
 
@@ -178,9 +180,7 @@ Use Linux Node 22, Python 3.12, Rust 1.96, PostgreSQL 16, and locked dependencie
 
 Contract guards: the backend tests pin every Runner wire struct, enum and the agent error-code allowlist against the Rust side (`backend/phase1_tests/test_runner_protocol_contract.py`), and a snapshot of real backend responses is validated by zod in the frontend (`frontend/src/test/contract/`; regenerate with `UPDATE_CONTRACT_SNAPSHOT=1`).
 
-`make check-contracts` exports then compares schemas to Git's index. Keep this gate unchanged and rerun it before delivery; do not revert v2 or stage generated differences merely to hide drift.
-
-Hosted CI for H1 passed on `b32da25`; historical Phase 1 hosted CI passed on `8bd2ef0` and does not validate H1. None of this claims cold-cache/fresh-base reproducibility. [Current acceptance](docs/operations/system-acceptance.md) separates these claims from [dated history](docs/history/).
+`make check-contracts` exports the schemas and compares them with Git's index. After an intended protocol change, commit the regenerated schemas.
 
 ## Repository and reading map
 
@@ -192,16 +192,16 @@ Hosted CI for H1 passed on `b32da25`; historical Phase 1 hosted CI passed on `8b
 | `contracts/v1/` | Python-owned generated schemas and cross-language fixtures |
 | `config/` | Normal registry and explicit recovery-gate registry |
 | `infra/docker/`, `scripts/` | Local stack and bounded integration gates |
-| [docs/learn/](docs/learn/README.md) | Chinese learning path tied to code |
+| [CONTEXT.md](CONTEXT.md) | Vocabulary, state machines and invariants |
+| [docs/architecture.md](docs/architecture.md), [docs/adr/](docs/adr/) | Component ownership and design decisions |
+| [docs/plug-in-your-agent.md](docs/plug-in-your-agent.md) | Register your own Agent |
+| [docs/scenario-development.md](docs/scenario-development.md) | Add an Environment |
 | [docs/operations/](docs/operations/README.md) | Repeatable operator procedures |
-| [docs/agents/](docs/agents/development-standards.md) | Contributor standards and the single task list |
-| [docs/history/](docs/history/README.md) | Dated, non-binding implementation history |
+| [docs/evaluation-calibration.md](docs/evaluation-calibration.md) | Analyzer calibration tooling |
 
 ## Non-goals
 
-No tracing SaaS, accounts, multi-tenancy, billing, Kubernetes, Docker-socket execution, untrusted code sandbox, vector memory, training export, LLM-as-judge, automatic activation, new Trace UI, annotation queues, or dataset management. MCP is a loopback Environment transport, not an open tool bus. Deployment and shared/public access require the roadmap's safety gate.
-
-The Trace UI is frozen. H3 shows trial-group pass^1/pass^k and per-trial status on the Experiment page only; the Trace, Analysis and Improve views gain no new views.
+No tracing SaaS, accounts, multi-tenancy, billing, Kubernetes, Docker-socket execution, untrusted code sandbox, vector memory, training export, LLM-as-judge, automatic activation, new Trace UI, annotation queues, or dataset management. MCP is a loopback Environment transport, not an open tool bus. Shared or public access requires the [safety gate](docs/architecture.md#conditional-safety-gate) first.
 
 ## License
 

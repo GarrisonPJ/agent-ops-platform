@@ -1,12 +1,12 @@
 # Local model: reference-Agent setup and acceptance
 
-H1-5 is complete at the local integration boundary: the registered reference Agent
-has exercised an already installed Windows-native **llama.cpp** service through
-MCP, persisted real traces/analysis, and completed successful research and stateful
-order Runs. Real failures are retained, not rewritten as successes. Exact results:
-[H1 live-model record](../history/h1-live-model-acceptance-2026-11-01.md).
-This does not install a runtime/model, promise compatibility with every Provider,
-or make live inference a CI dependency.
+The registered reference Agent can run against an OpenAI-compatible model server
+that you already have. It was checked with a Windows-native **llama.cpp**
+service (`b12018`, model alias `swift-1.5-27b-iq3xxs`) on 2026-11-01, one Run per
+Environment: research and the stateful order Run succeeded, checkout and fault
+orchestration failed. That is a local integration check, not a pass rate.
+This guide does not install a runtime or model, promise compatibility with every
+Provider, or make live inference a CI dependency.
 
 ## 1. Configure only the Runner
 
@@ -146,21 +146,22 @@ timeout does not cancel the Run: use the saved ID to inspect it before retrying.
 
 ## Interpretation and limits
 
-- H1 accepts a functioning evaluation boundary, not a model that solves every task.
+- The goal is a functioning evaluation boundary, not a model that solves every task.
   Preserve invalid calls, failures, timeouts, accepted submission/check and CP analysis.
   Never change assertions, auto-submit, fill arguments, relabel failures or hide retries.
 - Deterministic fixture/fake-Provider CI proves protocol/failure mechanics. Live-model
-  acceptance adds actual API/tool compatibility; repeatability/pass^k was delivered in H3 (see [pass^k chapter](../learn/06-pass-k.md) and [H3 records](../history/h3-pass-k-live-2026-11-04.md)).
+  acceptance adds actual API/tool compatibility. Repeatability is a separate question,
+  measured with trial groups and pass^k ([ADR-0010](../adr/0010-trial-groups-and-pass-k.md)).
 - Agent-reported token totals accumulate across requests, not concurrent context
   occupancy. Missing context/Provider timing remains unknown, not a measured zero.
 - The exercised laptop has about 12 GB VRAM; Swift used 8192 **combined** tokens,
   parallel 1 and Q8 K/V cache. Headroom was small. Do not increase context or promise
   coexistence with other GPU workloads based on this acceptance.
 - Windows llama.cpp is the tested service; Ollama/vLLM examples are not newly tested
-  runtime claims. Supported networking, model, quantization and runtime identity are
-  bounded by the [dated record](../history/h1-live-model-acceptance-2026-11-01.md).
+  runtime claims. The check covers only the networking, model, quantization (IQ3_XXS)
+  and llama.cpp build named on this page.
 - Real-model success, analyzer accuracy, hosted CI, cold-cache builds, public safety
-  and cross-platform Runner support remain different claims. H2-1 (pi adapter) is delivered; H2-2, H2-3 and H2-5 are not planned ([ADR-0015](../adr/0015-portfolio-positioning-and-feature-freeze.md)).
+  and cross-platform Runner support remain different claims.
 
 Official topology/API references: [WSL networking](https://learn.microsoft.com/en-us/windows/wsl/networking),
 [llama.cpp server](https://github.com/ggml-org/llama.cpp/tree/master/tools/server),

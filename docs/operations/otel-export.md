@@ -45,7 +45,25 @@ One trace per terminal Run:
   (`world`/`control`), `agentops.environment.result`. Status is ERROR unless the
   Environment result is `ok`.
 
+Span times come from persisted timestamps. A tool span ends at its event's
+`occurred_at` and starts at the previous event's time (the Run start for the
+first). Runner and API clocks can disagree, so the root span covers both the Run
+timestamps and all child spans. Spans are collected first, so one Run is one
+OTLP request.
+
 Tool arguments, observations, decision summaries, tokens, Provider URLs and
-credentials are not exported. The GenAI semantic conventions are still
-Status: Development, so attribute names may move. A rename is a mapper and
-docs change, not a RunEvent migration.
+credentials are not exported. The `agentops.*` attributes are this project's
+own. The `gen_ai.*` names were checked against
+`open-telemetry/semantic-conventions-genai` at commit
+`633cbb060b16b1487ea2dcd23c4307edc1a03f01` (no release tag). Those conventions
+are still Status: Development, so attribute names may move. A rename is a mapper
+and docs change, not a RunEvent migration.
+
+## Checked with Phoenix
+
+One local check on 2026-11-07, with image
+`arizephoenix/phoenix@sha256:1f9a144a5357b4973e93a15718f050247cb7a4ee7b7c6c06ecb91b5eed3fbaad`:
+a succeeded `multi-step-research.v2` Run of the reference Agent appeared as one
+trace, an `invoke_agent` root with 8 `execute_tool` children.
+
+![A Run trace in Phoenix](../screenshots/otel-phoenix.png)

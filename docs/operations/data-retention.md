@@ -1,6 +1,6 @@
 # Data Retention
 
-Phase 1.3E retention removes complete Experiment aggregates through an explicit
+Retention removes complete Experiment aggregates through an explicit
 Python Control Plane maintenance command. It never prunes individual events,
 Runs, analyses, Runner records, or Policies.
 
@@ -45,7 +45,7 @@ foreign-key cascade. If the locked candidate set or row counts no longer match
 the plan digest, the transaction aborts with RETENTION_PLAN_STALE.
 
 Use RETENTION_LIMIT to reduce a batch below the default 100. The hard maximum
-is 500. There is no automatic schedule in Phase 1.3E.
+is 500. There is no automatic schedule.
 
 ## Failure handling
 

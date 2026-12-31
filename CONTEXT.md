@@ -7,7 +7,7 @@ Experiment → Baseline → Trace → Analysis → Candidate Policy
            → Replay → Comparison → Human Activate or Reject
 ```
 
-This file defines the vocabulary and invariants of the current Phase 1 + Phase 2 (H1–H4) implementation. Environment/Agent separation, trial groups with pass^k and optional OTel export are implemented; terms explicitly marked future (the H5 agreement study) are not current capabilities. ADR acceptance records a decision, not release acceptance. Milestones: [ROADMAP.md](ROADMAP.md); the single executable task list: [phase2-tasks.md](docs/agents/phase2-tasks.md).
+This file defines the vocabulary and invariants of the current implementation. Decisions and their reasons are in the [ADRs](#adr-index).
 
 ## Domain vocabulary
 
@@ -27,16 +27,15 @@ This file defines the vocabulary and invariants of the current Phase 1 + Phase 2
 | RunAnalysis | Deterministic failure dimensions, evidence, dominant type, and failure rate for one run. |
 | RegressionCase | A failed or timed-out Run preserved as a regression asset with its scenario, seed, parameters, execution mode, and reproducibility boundary. |
 | Policy | Experiment-scoped candidate patch derived from one failed baseline and optionally validated by one replay. |
-| PolicyPatch | Phase 1 patch with only `instruction_patch`, `tool_priority`, and `max_steps`. |
-| Scenario | Phase 1 name of an Environment (ADR-0007). Protocol v1 keeps the field `scenario_id`. A built-in, allowlisted evaluation world with stable metadata, tool surface, fixture semantics, terminal assertions, and optional bounded `scenario_params`. |
-| Environment | (H1 implemented) Successor of Scenario: task, tools, deterministic state/observations, seed, fault schedule, limits, terminal `check()` with trajectory + outcome assertions; identity `<name>.v<N>`. |
-| Agent-under-test | Registered executable receiving task prompt + Environment endpoint; H1 ships `fixture` and `reference`. H2 adds the `external` kind; `pi-coding-agent.v1` is in the opt-in `config/agents.external.toml`. |
-| Agent Registry | (H1 implemented) Operator-side TOML; `GET /api/agents` returns metadata only; the Runner refuses unknown ids. |
-| Environment Server | (H1 implemented) `app.env_server`: MCP Streamable HTTP on loopback, per-Run token, env-side `step_completed` capture; reserved tools `submit_result` and `report_usage`. |
-| Trial Group | (H3 implemented) `n` Runs sharing one spec except `run_id` / `trial_index`; Environment seed fixed across trials. |
-| pass^k | (H3 implemented, computed on read) Unbiased estimator `C(c,k) / C(n,k)` over completed trials in a group; published metrics state `k`. |
-| Calibration gate | (Implemented) Six controlled contracts regression-testing the analyzer in CI; mechanics, not accuracy. |
-| Agreement study | (H5-2, not done per ADR-0015; would need the author's own labeling; review status `author_self_labeled`, result capped at `provisional_mechanics`) Author-labeled sample of real Runs vs analyzer output; published confusion matrix and stated biases. |
+| PolicyPatch | Patch with only `instruction_patch`, `tool_priority`, and `max_steps`. |
+| Scenario | Older name of an Environment (ADR-0007). Protocol v1 keeps the field `scenario_id`. A built-in, allowlisted evaluation world with stable metadata, tool surface, fixture semantics, terminal assertions, and optional bounded `scenario_params`. |
+| Environment | Successor of Scenario: task, tools, deterministic state/observations, seed, fault schedule, limits, terminal `check()` with trajectory + outcome assertions; identity `<name>.v<N>`. |
+| Agent-under-test | Registered executable receiving task prompt + Environment endpoint. Kinds: `fixture`, `reference` and `external`; `pi-coding-agent.v1` is in the opt-in `config/agents.external.toml`. |
+| Agent Registry | Operator-side TOML; `GET /api/agents` returns metadata only; the Runner refuses unknown ids. |
+| Environment Server | `app.env_server`: MCP Streamable HTTP on loopback, per-Run token, env-side `step_completed` capture; reserved tools `submit_result` and `report_usage`. |
+| Trial Group | `n` Runs sharing one spec except `run_id` / `trial_index`; Environment seed fixed across trials. |
+| pass^k | Unbiased estimator `C(c,k) / C(n,k)` over completed trials in a group, computed on read; published metrics state `k`. |
+| Calibration gate | Six controlled contracts regression-testing the analyzer in CI; mechanics, not accuracy. |
 | Scenario Registry | Control-plane allowlist of Scenarios exposed through `GET /api/scenarios`. Only registered Scenarios may appear on Experiments or Runs. |
 | ScenarioAssertion | Controlled terminal scoring primitive (`tool-used`, `tool-args-match`, `tool-sequence`, `step-count`, `equals`, `contains`, `json-match`) declared on a Scenario. Assertions carry `weight`, `threshold`, and combine via `all`, `weighted`, or `any`. |
 | Recorded Preview | Offline-development and regression adapter that replays Golden E2E fixtures and never implements backend business rules. |
@@ -80,7 +79,7 @@ claimed/running/cancelling -- exhausted attempts --> failed or cancelled
 6. Baseline and replay share scenario, task, seed, execution mode, and limits. Only run identity and candidate policy differ.
 7. A policy is validated only when its replay succeeds with a positive score delta.
 8. An experiment has at most one active policy; activating a new one atomically supersedes the previous one.
-9. Activation is always a human action. Analysis and compilation are deterministic in Phase 1.
+9. Activation is always a human action. Analysis and compilation are deterministic.
 10. API clients select an allowlisted `scenario_id` and `execution_mode`; they never provide an executable, command, provider URL, model, credential, or arbitrary code.
 11. A Scenario must be registered before it can execute. Unregistered ids are rejected with a structured error.
 12. `scenario_id` uses `<name>.v<N>` versioning; only Runs with the same id are score-comparable; semantic changes require a new version.
@@ -95,23 +94,23 @@ claimed/running/cancelling -- exhausted attempts --> failed or cancelled
 21. Heartbeat, event persistence, and completion fence the RunnerJob lease with a row lock; an expired or recovered lease cannot write a later Attempt's state. A terminal RegressionCase replay is never reused as another Policy's replay gate.
 22. Activation serializes Policies for one Experiment while preserving the one-active-Policy invariant; startup and authentication resolve one Runner token snapshot, and Compose requires an explicit token.
 
-## Implemented Phase 2 invariants
+## Environment, Agent and trial invariants
 
 23. Clients select a registered `agent_id`; commands exist only in the operator registry. The Runner refuses unregistered ids and never receives a command from the API.
 24. For any agent, `step_completed` is emitted by the Environment Server from observed tool calls, never accepted from the agent.
 25. Agent-internal signals that are not reported are recorded as unknown dimensions, never inferred.
-26. H3 (implemented): trials in a group share the EvaluationSpec except `run_id` and `trial_index`, with a fixed Environment seed.
-27. H3 (implemented): group metrics use the unbiased pass^k estimator; published numbers state `k`. Validation for groups of `n > 1` requires a positive mean score delta and a strictly higher pass^k than the baseline group, or pass^k = 1 when the baseline is already 1 (ADR-0010 H3-2; extends invariant 7).
-28. H4 (implemented): OTel export is a lossy projection; RunEvent remains authoritative and export is never read back.
-29. H1 makes the one-time incompatible canonical cutover in ADR-0012: the three legacy worlds become v2 defaults, including omitted-ID API/UI/quickstart paths; their v1 execution registrations and coupled loops retire. `order-support.v1` and the generic semantic-version identity rule remain unchanged. No aliases, migration, rescoring, historical replay preservation, cross-version comparison, or automatic data cleanup are included.
-30. Control Plane alone determines task success: valid submission, successful check, sufficient valid required trusted evidence, registered suite aggregate >= version-fixed 1.0, and no abnormal execution failure. Missing/invalid required evidence, failed check, no valid submit, Agent abnormal/nonzero exit, or unexpected Environment failure before terminal completion cannot succeed. Runner-requested teardown of a healthy Environment after valid submission, successful check, and necessary evidence capture is planned lifecycle, not abnormal execution failure, including SIGTERM then SIGKILL after the shared two-second grace; H1-3 distinguishes it from unexpected failure. Neither child must exit naturally with zero. This exception cannot override those failure gates, cancellation, timeout, output-limit failure, or lease fencing; terminal events and completion agree. Exit zero, EOF, readiness, and submission/check markers alone never establish success. Preserve ALL=min, ANY=max, WEIGHTED=weighted mean and per-assertion thresholds; neither universal `all(item.passed)` nor penalized quality score is the success gate. Agent/check-reported scores or status are not authoritative; Rust only supervises/relays.
+26. Trials in a group share the EvaluationSpec except `run_id` and `trial_index`, with a fixed Environment seed.
+27. Group metrics use the unbiased pass^k estimator; published numbers state `k`. Validation for groups of `n > 1` requires a positive mean score delta and a strictly higher pass^k than the baseline group, or pass^k = 1 when the baseline is already 1 (ADR-0010 H3-2; extends invariant 7).
+28. OTel export is a lossy projection; RunEvent remains authoritative and export is never read back.
+29. ADR-0012 made a one-time incompatible canonical cutover: the three legacy worlds become v2 defaults, including omitted-ID API/UI/quickstart paths; their v1 execution registrations and coupled loops retire. `order-support.v1` and the generic semantic-version identity rule remain unchanged. No aliases, migration, rescoring, historical replay preservation, cross-version comparison, or automatic data cleanup are included.
+30. Control Plane alone determines task success: valid submission, successful check, sufficient valid required trusted evidence, registered suite aggregate >= version-fixed 1.0, and no abnormal execution failure. Missing/invalid required evidence, failed check, no valid submit, Agent abnormal/nonzero exit, or unexpected Environment failure before terminal completion cannot succeed. Runner-requested teardown of a healthy Environment after valid submission, successful check, and necessary evidence capture is planned lifecycle, not abnormal execution failure, including SIGTERM then SIGKILL after the shared two-second grace; completion distinguishes it from unexpected failure. Neither child must exit naturally with zero. This exception cannot override those failure gates, cancellation, timeout, output-limit failure, or lease fencing; terminal events and completion agree. Exit zero, EOF, readiness, and submission/check markers alone never establish success. Preserve ALL=min, ANY=max, WEIGHTED=weighted mean and per-assertion thresholds; neither universal `all(item.passed)` nor penalized quality score is the success gate. Agent/check-reported scores or status are not authoritative; Rust only supervises/relays.
 31. Control Plane scores latest-Attempt persisted world attempts including refusals, excluding reserved controls. Rejections project as `rejected_tool`/`failed` and cannot satisfy named used/args/sequence assertions; valid-only Environment history is not the scoring trajectory. Final outcomes use bounded trusted Environment-owned final-check facts, validated against registered expectations, never Agent-supplied expectations or scores. Exactly-once order proof comes from the final ledger; missing usage stays unknown and reports remain Agent-reported. The accepted final-check tuple contains only Environment-owned `scenario_id` and `final_observation`; integration acceptance remains separate.
 32. A Runner-reported `agent_error_code` (the Agent's last stderr line, only if on the allowlist kept in Python and Rust; ADR-0009 amendment 2026-11-09) is untrusted diagnostics in four categories (provider, environment_connection, agent_startup, agent_behavior). It never affects Run status or score.
 33. Every Runner wire struct and enum has a cross-language contract guard (`backend/phase1_tests/test_runner_protocol_contract.py`, `test_agent_spec_parity.py`, and the zod-validated backend snapshot under `frontend/src/test/contract/`). A field added on one side without the other must fail a test, not a completion ack. A claim response the Runner cannot parse completes the Run as `internal_failure`; it never leaks the lease.
 
 ## Built-in scenarios
 
-The integration registry now uses the three canonical v2 defaults from [ADR-0012](docs/adr/0012-h1-canonical-cutover-and-control-plane-success.md), plus `order-support.v1`. Their retired v1 IDs are rejected, not aliases. Production dispatch selects an independent fixture/reference Agent and a separate Environment process. Checkout remains the Golden reference path; order-support uses the stateful world and independent MCP Agents. This describes the current integration payload, not whole-H1 acceptance or a historical data upgrade.
+The integration registry now uses the three canonical v2 defaults from [ADR-0012](docs/adr/0012-h1-canonical-cutover-and-control-plane-success.md), plus `order-support.v1`. Their retired v1 IDs are rejected, not aliases. Production dispatch selects an independent fixture/reference Agent and a separate Environment process. Checkout remains the Golden reference path; order-support uses the stateful world and independent MCP Agents.
 
 | Scenario ID | Purpose |
 |---|---|
@@ -120,7 +119,7 @@ The integration registry now uses the three canonical v2 defaults from [ADR-0012
 | `api-fault-orchestration.v2` | Retry and degrade around injected upstream 503 faults. |
 | `order-support.v1` | Stateful in-memory order support; refund exactly once after shipping fails. |
 
-Scenario metadata, tool allowlists, and contributor steps live in [docs/agents/scenario-development.md](docs/agents/scenario-development.md).
+Scenario metadata, tool allowlists, and contributor steps live in [docs/scenario-development.md](docs/scenario-development.md).
 
 ### Golden scenario (`checkout-api-latency.v2`)
 
@@ -136,7 +135,7 @@ The baseline repeats the same log call six times and fails. Analysis reports Pla
 
 Python Pydantic models in `backend/app/phase1_schemas.py` own protocol v1. Generated JSON Schemas and Golden fixtures live under `contracts/v1`. Rust Serde structs validate the same fixtures.
 
-Phase 1 event types:
+Event types:
 
 ```text
 run_started
@@ -156,8 +155,8 @@ SSE clients reconnect with `after=<lastSequence>`. The API replays later persist
 | React | Workflow UI and client-side presentation state | Scoring, analysis, policy compilation, run state machine |
 | Control Plane | Domain state, persistence, leases, scoring, analysis, policy decisions, and explicit operator maintenance | Child process supervision |
 | Rust Runner | Process group, JSONL transport, heartbeat, retry, cancel, timeout | Database access, scoring, policy logic |
-| Environment Server (H1) | Tools, deterministic observations, fault schedule, assertions, env-side capture, step budget | Run lifecycle, persistence, agent decisions |
-| Agent-under-test (H1) | Decisions about which tool to call | Persistence, scoring, lifecycle, or emitting trusted events |
+| Environment Server | Tools, deterministic observations, fault schedule, assertions, env-side capture, step budget | Run lifecycle, persistence, agent decisions |
+| Agent-under-test | Decisions about which tool to call | Persistence, scoring, lifecycle, or emitting trusted events |
 | PostgreSQL | Durable system facts, including RegressionCases and their replay references | Workflow behavior |
 
 Frontend state follows the project convention:
@@ -168,15 +167,13 @@ Frontend state follows the project convention:
 
 ## Non-goals
 
-Kubernetes, Docker socket execution, containerised agents (deferred to the safety gate), vector memory, training export, user-supplied provider endpoints or credentials via the API, arbitrary command execution, accounts, multi-tenancy, billing, automatic activation, LLM-as-judge, new trace-UI features, annotation queues, and dataset management are outside the current product scope.
+Kubernetes, Docker socket execution, containerised agents, vector memory, training export, user-supplied provider endpoints or credentials via the API, arbitrary command execution, accounts, multi-tenancy, billing, automatic activation, LLM-as-judge, new trace-UI features, annotation queues, and dataset management are outside the current product scope.
 
 MCP is used only as the loopback Environment transport (ADR-0008), not as an open tool bus. Agent adapters are registered operator-side (ADR-0009).
 
-## Current evolution boundary
+## Changing the boundaries
 
-Phase 1 hosted CI is historical evidence at `8bd2ef0`. H1 now integrates split supervision, registry dispatch, canonical v2 worlds, trusted final checks, CP-owned success and validated authoritative ACKs (ADR-0007/0008/0009/0012). ADR-0013 limits analyzer-v3 diagnostic adaptations; ADR-0014 governs genuine Recorded Preview normalization. The two Runner closeout P2 fixes have scoped independent review, affected regressions and exact-payload parent evidence. H1 local engineering and real-reference-Agent acceptance are complete: direct Windows llama.cpp Runs on fresh PostgreSQL include research/order success and preserved checkout/fault failure. Bounded optional Runner-only generation settings are defined in ADR-0003; no temporary proxy is needed. Standard-image/volume, host, hosted-CI and live-model evidence remain distinct. No model installation or Windows/network/firewall change was needed. No historical rescoring or existing-data reset/deletion is authorized. Human Policy activation and semantic identity remain unchanged. See [acceptance boundaries](docs/operations/system-acceptance.md).
-
-Roadmap changes do not alter domain invariants by themselves. Update this file and add an ADR before a milestone changes state ownership, recovery semantics, trust boundaries, or activation rules.
+Update this file and add an ADR before a change to state ownership, recovery semantics, trust boundaries or activation rules. Shared or public operation requires the [safety gate](docs/architecture.md#conditional-safety-gate) first.
 
 ## ADR index
 
@@ -196,5 +193,3 @@ Roadmap changes do not alter domain invariants by themselves. Update this file a
 | [0012](docs/adr/0012-h1-canonical-cutover-and-control-plane-success.md) | H1 canonical cutover and Control Plane success contract | Accepted |
 | [0013](docs/adr/0013-h1-analyzer-v3-canonical-diagnostics.md) | Narrow H1 analyzer-v3 diagnostics | Accepted |
 | [0014](docs/adr/0014-h1-recorded-preview-canonical-events.md) | Canonical Recorded Preview event provenance and chronology | Accepted |
-| [0015](docs/adr/0015-portfolio-positioning-and-feature-freeze.md) | Portfolio positioning and feature freeze (partly superseded by 0016) | Accepted |
-| [0016](docs/adr/0016-archive-the-project.md) | Archive the project | Accepted |
