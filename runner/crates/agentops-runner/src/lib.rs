@@ -1,19 +1,19 @@
-use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::fs::{self, OpenOptions};
+#[cfg(test)]
+use std::path::Path;
+use std::path::PathBuf;
 #[cfg(test)]
 use std::process::ExitStatus;
 use std::process::Stdio;
 use std::sync::{
-    atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
     Arc, Mutex,
 };
 use std::time::Duration;
 
-#[cfg(unix)]
-use std::os::fd::AsRawFd;
-#[cfg(unix)]
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+#[cfg(all(test, unix))]
+use std::os::unix::fs::PermissionsExt;
 
 use agent_error::AgentStderrTail;
 use agentops_protocol::{
@@ -28,17 +28,31 @@ use nix::sys::signal::{killpg, Signal};
 use nix::unistd::Pid;
 use reqwest::{Client, StatusCode};
 use serde_json::{json, Value};
-use tokio::io::{
-    AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader, ReadBuf,
-};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
 #[cfg(test)]
 use tokio::time::Interval;
 use tokio::time::{interval, sleep, timeout, timeout_at, Instant};
 
 mod agent_error;
+mod config;
+mod jsonl;
 mod registry;
+mod token_handoff;
+pub use config::RunnerConfig;
+#[cfg(test)]
+use config::{normalize_runner_token, validate_runner_id};
+#[cfg(test)]
+use jsonl::{read_bounded_line, LineRead};
+use jsonl::{record_output_bytes, BoundedJsonlReader, CountingReader, EnvironmentLine};
 pub use registry::{AgentMetadata, AgentRegistry, RegistryError};
+use token_handoff::TokenHandoff;
+#[cfg(test)]
+use token_handoff::{
+    open_locked_file, read_token_record, run_id_file_key, unique_test_handoff_directory,
+    write_token_record, ENV_TOKEN_LOCK_SUFFIX, ENV_TOKEN_RECORD_SUFFIX,
+    MAX_CACHED_ENVIRONMENT_TOKENS,
+};
 
 pub const MAX_LINE_BYTES: usize = 65_536;
 /// Repository-relative default; deployments should package config/agents.toml and set the
@@ -59,394 +73,6 @@ fn loose_claim_identity(body: &[u8]) -> Option<(String, String, u32)> {
         return None;
     }
     Some((lease_id, run_id, attempt))
-}
-const MAX_CACHED_ENVIRONMENT_TOKENS: usize = 1024;
-const ENV_TOKEN_HANDOFF_ENV: &str = "AGENTOPS_ENV_TOKEN_HANDOFF_DIR";
-const ENV_TOKEN_RECORD_SUFFIX: &str = ".token";
-const ENV_TOKEN_LOCK_SUFFIX: &str = ".lock";
-static TOKEN_TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
-#[cfg(test)]
-static TEST_HANDOFF_COUNTER: AtomicU64 = AtomicU64::new(0);
-
-#[derive(Debug, Clone)]
-pub struct RunnerConfig {
-    pub server_url: String,
-    pub runner_token: String,
-    pub runner_id: String,
-    /// Operator-only break-glass command retained for local compatibility tests.
-    pub agent_program: String,
-    pub agent_args: Vec<String>,
-    pub agent_workdir: Option<PathBuf>,
-    pub agent_override: Option<TrustedCommand>,
-    pub environment_program: String,
-    pub environment_args: Vec<String>,
-    pub environment_workdir: Option<PathBuf>,
-    pub poll_interval: Duration,
-    pub environment_token_handoff_dir: Option<PathBuf>,
-}
-
-/// The backend strips RUNNER_TOKEN (phase1_main.py); do the same so a trailing
-/// newline from a secrets file cannot make every claim fail with 401.
-fn normalize_runner_token(raw: &str) -> Result<String> {
-    let token = raw.trim();
-    if token.is_empty() {
-        bail!("RUNNER_TOKEN must not be empty");
-    }
-    Ok(token.to_string())
-}
-
-/// Same bound as the backend's `ClaimRequest.runner_id` (1..=100 characters).
-fn validate_runner_id(runner_id: &str) -> Result<()> {
-    if !(1..=100).contains(&runner_id.chars().count()) {
-        bail!("AGENTOPS_RUNNER_ID must contain 1 to 100 characters");
-    }
-    Ok(())
-}
-
-impl RunnerConfig {
-    pub fn from_env() -> Result<Self> {
-        let server_url = std::env::var("AGENTOPS_SERVER_URL")
-            .unwrap_or_else(|_| "http://localhost:8000".into())
-            .trim_end_matches('/')
-            .to_string();
-        let runner_token = normalize_runner_token(
-            &std::env::var("RUNNER_TOKEN").context("RUNNER_TOKEN must be set")?,
-        )?;
-        let runner_id = std::env::var("AGENTOPS_RUNNER_ID")
-            .unwrap_or_else(|_| format!("local-{}", std::process::id()));
-        validate_runner_id(&runner_id)?;
-        let agent_program =
-            std::env::var("AGENTOPS_AGENT_PROGRAM").unwrap_or_else(|_| "python".into());
-        let agent_args = match std::env::var("AGENTOPS_AGENT_ARGS") {
-            Ok(raw) => serde_json::from_str::<Vec<String>>(&raw)
-                .context("AGENTOPS_AGENT_ARGS must be a JSON string array")?,
-            Err(_) => vec!["-m".into(), "app.fixture_agent".into()],
-        };
-        let agent_workdir = std::env::var_os("AGENTOPS_AGENT_WORKDIR").map(PathBuf::from);
-        let agent_override = std::env::var_os("AGENTOPS_AGENT_PROGRAM").map(|_| TrustedCommand {
-            program: agent_program.clone(),
-            args: agent_args.clone(),
-            workdir: agent_workdir.clone(),
-        });
-        let environment_workdir = std::env::var_os("AGENTOPS_ENVIRONMENT_WORKDIR")
-            .map(PathBuf::from)
-            .or_else(|| agent_workdir.clone());
-        let environment_program =
-            std::env::var("AGENTOPS_ENVIRONMENT_PROGRAM").unwrap_or_else(|_| "python".into());
-        let environment_args = match std::env::var("AGENTOPS_ENVIRONMENT_ARGS") {
-            Ok(raw) => serde_json::from_str::<Vec<String>>(&raw)
-                .context("AGENTOPS_ENVIRONMENT_ARGS must be a JSON string array")?,
-            Err(_) => vec!["-m".into(), "app.env_server".into()],
-        };
-        let environment_token_handoff_dir = std::env::var_os(ENV_TOKEN_HANDOFF_ENV)
-            .map(PathBuf::from)
-            .or_else(default_environment_token_handoff_dir);
-        Ok(Self {
-            server_url,
-            runner_token,
-            runner_id,
-            agent_program,
-            agent_args,
-            agent_workdir,
-            agent_override,
-            environment_program,
-            environment_args,
-            environment_workdir,
-            poll_interval: Duration::from_secs(1),
-            environment_token_handoff_dir,
-        })
-    }
-}
-
-#[derive(Clone)]
-struct TokenHandoff {
-    directory: PathBuf,
-}
-
-struct LockedFile(File);
-
-impl Drop for LockedFile {
-    fn drop(&mut self) {
-        #[cfg(unix)]
-        {
-            // An inherited descriptor can keep an open-file-description lock
-            // alive until a concurrently spawning child reaches exec. Unlock
-            // explicitly so closing this process's descriptor releases the
-            // lock for every descriptor sharing that description.
-            unsafe {
-                nix::libc::flock(self.0.as_raw_fd(), nix::libc::LOCK_UN);
-            }
-        }
-    }
-}
-
-struct TokenLease {
-    _lock_file: LockedFile,
-    token: String,
-}
-
-impl TokenHandoff {
-    fn new(directory: Option<PathBuf>) -> Result<Self> {
-        let directory = directory
-            .or_else(default_environment_token_handoff_dir)
-            .context("Environment token handoff directory is not configured")?;
-        ensure_secure_handoff_directory(&directory)?;
-        Ok(Self { directory })
-    }
-
-    fn acquire(&self, run_id: &str) -> Result<TokenLease> {
-        if run_id.is_empty() || run_id.len() > 256 {
-            bail!("logical Run identifier is invalid for token handoff");
-        }
-        ensure_secure_handoff_directory(&self.directory)?;
-        let key = run_id_file_key(run_id);
-        let record_path = self
-            .directory
-            .join(format!("{key}{ENV_TOKEN_RECORD_SUFFIX}"));
-        let lock_path = self.directory.join(format!("{key}{ENV_TOKEN_LOCK_SUFFIX}"));
-        let capacity_path = self.directory.join(".capacity.lock");
-        let capacity_lock = open_locked_file(&capacity_path)?;
-        let lock_file = open_locked_file(&lock_path)?;
-        let token = match read_token_record(&record_path, run_id)? {
-            Some(token) => token,
-            None => {
-                let count = count_token_records(&self.directory)?;
-                if count >= MAX_CACHED_ENVIRONMENT_TOKENS {
-                    bail!("Environment token handoff capacity is full");
-                }
-                let token = fresh_environment_token()?;
-                write_token_record(&record_path, run_id, &token)?;
-                token
-            }
-        };
-        drop(capacity_lock);
-        Ok(TokenLease {
-            _lock_file: lock_file,
-            token,
-        })
-    }
-
-    /// Remove a logical Run's token record after authoritative Control Plane
-    /// terminal-completion acknowledgement. The caller must establish that
-    /// acknowledgement; this local API does not contact or infer it. The
-    /// capacity and per-run locks are held while the record is inspected and
-    /// removed. A missing record is a successful no-op and never creates a
-    /// replacement token.
-    fn cleanup_after_terminal_ack(&self, run_id: &str) -> Result<bool> {
-        if run_id.is_empty() || run_id.len() > 256 {
-            bail!("logical Run identifier is invalid for token handoff");
-        }
-        ensure_secure_handoff_directory(&self.directory)?;
-        let key = run_id_file_key(run_id);
-        let record_path = self
-            .directory
-            .join(format!("{key}{ENV_TOKEN_RECORD_SUFFIX}"));
-        let lock_path = self.directory.join(format!("{key}{ENV_TOKEN_LOCK_SUFFIX}"));
-        let capacity_path = self.directory.join(".capacity.lock");
-        let _capacity_lock = open_locked_file(&capacity_path)?;
-        let _run_lock = open_locked_file(&lock_path)?;
-
-        if read_token_record(&record_path, run_id)?.is_none() {
-            return Ok(false);
-        }
-        fs::remove_file(&record_path)
-            .with_context(|| "failed to remove Environment token handoff record")?;
-        Ok(true)
-    }
-}
-
-#[cfg(test)]
-fn unique_test_handoff_directory(label: &str) -> PathBuf {
-    loop {
-        let counter = TEST_HANDOFF_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let timestamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |duration| duration.as_nanos());
-        let path = std::env::temp_dir().join(format!(
-            "{label}-{}-{timestamp}-{counter}",
-            std::process::id()
-        ));
-        match fs::create_dir(&path) {
-            Ok(()) => {
-                #[cfg(unix)]
-                fs::set_permissions(&path, fs::Permissions::from_mode(0o700))
-                    .expect("failed to secure test handoff directory");
-                return path;
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(error) => panic!("failed to create test handoff directory: {error}"),
-        }
-    }
-}
-
-fn default_environment_token_handoff_dir() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    Some(base.join("agentops-runner-token-handoff"))
-}
-
-fn ensure_secure_handoff_directory(directory: &Path) -> Result<()> {
-    if let Ok(metadata) = fs::symlink_metadata(directory) {
-        if !metadata.is_dir() {
-            bail!("Environment token handoff path is not a directory");
-        }
-    } else {
-        fs::create_dir_all(directory)
-            .with_context(|| "failed to create Environment token handoff directory")?;
-        #[cfg(unix)]
-        fs::set_permissions(directory, fs::Permissions::from_mode(0o700))?;
-    }
-    let metadata = fs::symlink_metadata(directory)
-        .with_context(|| "failed to inspect Environment token handoff directory")?;
-    #[cfg(unix)]
-    {
-        if metadata.uid() != unsafe { nix::libc::geteuid() as u32 }
-            || metadata.permissions().mode() & 0o777 != 0o700
-        {
-            bail!("Environment token handoff directory permissions are unsafe");
-        }
-    }
-    Ok(())
-}
-
-fn open_locked_file(path: &Path) -> Result<LockedFile> {
-    // Reject path redirection atomically. NONBLOCK prevents a nonregular
-    // target from blocking before descriptor metadata can be validated.
-    let file = OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .mode(0o600)
-        .custom_flags(nix::libc::O_NOFOLLOW | nix::libc::O_NONBLOCK)
-        .open(path)
-        .with_context(|| "failed to open Environment token handoff lock")?;
-    #[cfg(unix)]
-    {
-        let metadata = file.metadata()?;
-        if !metadata.is_file()
-            || metadata.uid() != unsafe { nix::libc::geteuid() as u32 }
-            || metadata.permissions().mode() & 0o777 != 0o600
-        {
-            bail!("Environment token handoff lock permissions are unsafe");
-        }
-        let result =
-            unsafe { nix::libc::flock(file.as_raw_fd(), nix::libc::LOCK_EX | nix::libc::LOCK_NB) };
-        if result != 0 {
-            bail!("Environment token handoff lock is busy or unavailable");
-        }
-    }
-    Ok(LockedFile(file))
-}
-
-fn run_id_file_key(run_id: &str) -> String {
-    run_id
-        .as_bytes()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
-
-fn validate_token_record_metadata(metadata: &fs::Metadata) -> Result<()> {
-    if !metadata.is_file() || metadata.file_type().is_symlink() {
-        bail!("Environment token handoff record is not a regular file");
-    }
-    #[cfg(unix)]
-    if metadata.uid() != unsafe { nix::libc::geteuid() as u32 }
-        || metadata.permissions().mode() & 0o777 != 0o600
-    {
-        bail!("Environment token handoff record permissions are unsafe");
-    }
-    Ok(())
-}
-
-fn read_token_record(path: &Path, expected_run_id: &str) -> Result<Option<String>> {
-    let metadata = match fs::symlink_metadata(path) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error).context("failed to inspect Environment token handoff"),
-    };
-    validate_token_record_metadata(&metadata)?;
-
-    let mut options = OpenOptions::new();
-    options.read(true);
-    #[cfg(unix)]
-    options.custom_flags(nix::libc::O_NOFOLLOW);
-    let mut file = options
-        .open(path)
-        .context("failed to read Environment token handoff")?;
-    validate_token_record_metadata(&file.metadata()?)?;
-    let mut encoded = String::new();
-    file.read_to_string(&mut encoded)
-        .context("failed to read Environment token handoff")?;
-    let value: Value =
-        serde_json::from_str(&encoded).context("malformed Environment token handoff record")?;
-    let object = value
-        .as_object()
-        .filter(|object| object.len() == 3)
-        .context("malformed Environment token handoff record")?;
-    if object.get("version").and_then(Value::as_u64) != Some(1)
-        || object.get("run_id").and_then(Value::as_str) != Some(expected_run_id)
-    {
-        bail!("Environment token handoff record collision or mismatch");
-    }
-    let token = object
-        .get("token")
-        .and_then(Value::as_str)
-        .context("malformed Environment token handoff record")?;
-    if token.len() != 64
-        || !token
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
-    {
-        bail!("malformed Environment token handoff record");
-    }
-    Ok(Some(token.to_owned()))
-}
-
-fn count_token_records(directory: &Path) -> Result<usize> {
-    let mut count = 0;
-    for entry in fs::read_dir(directory)? {
-        let entry = entry?;
-        if entry
-            .file_name()
-            .to_string_lossy()
-            .ends_with(ENV_TOKEN_RECORD_SUFFIX)
-        {
-            let path = entry.path();
-            let metadata = fs::symlink_metadata(&path)?;
-            validate_token_record_metadata(&metadata)?;
-            count += 1;
-        }
-    }
-    Ok(count)
-}
-
-fn write_token_record(path: &Path, run_id: &str, token: &str) -> Result<()> {
-    let nonce = TOKEN_TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let temp_path = path.with_extension(format!("token.tmp.{}.{}", std::process::id(), nonce));
-    let encoded = serde_json::to_vec(&json!({"version": 1, "run_id": run_id, "token": token}))?;
-    let result = (|| -> Result<()> {
-        let mut file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .mode(0o600)
-            .open(&temp_path)?;
-        file.write_all(&encoded)?;
-        file.sync_all()?;
-        #[cfg(unix)]
-        if file.metadata()?.permissions().mode() & 0o777 != 0o600 {
-            bail!("Environment token handoff record permissions are unsafe");
-        }
-        drop(file);
-        fs::rename(&temp_path, path)?;
-        Ok(())
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(&temp_path);
-    }
-    result
 }
 
 #[derive(Clone)]
@@ -2437,13 +2063,6 @@ fn is_provider_failure_signal(event: &ChildEvent) -> bool {
             .is_some_and(|value| value.is_object())
 }
 
-fn fresh_environment_token() -> Result<String> {
-    let mut bytes = [0_u8; 32];
-    getrandom::getrandom(&mut bytes)
-        .map_err(|error| anyhow::anyhow!("failed to generate Environment capability: {error}"))?;
-    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
-}
-
 fn parse_environment_ready(line: &[u8], token: &str) -> Result<String, ExecutionFailure> {
     let message: EnvironmentReadyMessage =
         serde_json::from_slice(line).map_err(|_| ExecutionFailure::InvalidEnvironmentReady)?;
@@ -2456,70 +2075,6 @@ fn parse_environment_ready(line: &[u8], token: &str) -> Result<String, Execution
         return Err(ExecutionFailure::InvalidEnvironmentReady);
     }
     Ok(message.payload.mcp_url)
-}
-
-struct CountingReader<R> {
-    inner: R,
-    total: Arc<AtomicUsize>,
-    overflow: Arc<AtomicBool>,
-    max_output_bytes: usize,
-}
-
-impl<R> CountingReader<R> {
-    fn new(
-        inner: R,
-        total: Arc<AtomicUsize>,
-        overflow: Arc<AtomicBool>,
-        max_output_bytes: usize,
-    ) -> Self {
-        Self {
-            inner,
-            total,
-            overflow,
-            max_output_bytes,
-        }
-    }
-}
-
-impl<R: AsyncRead + Unpin> AsyncRead for CountingReader<R> {
-    fn poll_read(
-        mut self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-        read_buf: &mut ReadBuf<'_>,
-    ) -> std::task::Poll<std::io::Result<()>> {
-        let before = read_buf.filled().len();
-        let result = std::pin::Pin::new(&mut self.inner).poll_read(cx, read_buf);
-        if let std::task::Poll::Ready(Ok(())) = &result {
-            let bytes = read_buf.filled().len().saturating_sub(before);
-            if bytes > 0 {
-                record_output_bytes(&self.total, &self.overflow, bytes, self.max_output_bytes);
-            }
-        }
-        result
-    }
-}
-
-fn record_output_bytes(
-    total: &AtomicUsize,
-    overflow: &AtomicBool,
-    bytes: usize,
-    max_output_bytes: usize,
-) -> bool {
-    let cap = max_output_bytes.saturating_add(1);
-    let mut current = total.load(Ordering::Relaxed);
-    loop {
-        let next = current.saturating_add(bytes).min(cap);
-        match total.compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed) {
-            Ok(_) => {
-                let exceeded = next > max_output_bytes;
-                if exceeded {
-                    overflow.store(true, Ordering::Relaxed);
-                }
-                return exceeded;
-            }
-            Err(actual) => current = actual,
-        }
-    }
 }
 
 fn spawn_output_drain<R: AsyncRead + Unpin + Send + 'static>(
@@ -2640,95 +2195,6 @@ fn payload_with_attempt(payload: Value, attempt: u32) -> Value {
     let mut object = payload.as_object().cloned().unwrap_or_default();
     object.insert("attempt".into(), json!(attempt));
     Value::Object(object)
-}
-
-enum EnvironmentLine {
-    Eof,
-    FragmentEof(usize),
-    Line(usize),
-    TooLong(usize),
-}
-
-#[derive(Default)]
-struct BoundedJsonlReader {
-    partial: Vec<u8>,
-    line: Vec<u8>,
-    #[cfg(test)]
-    prefix_consumed: Option<Arc<tokio::sync::Notify>>,
-}
-
-impl BoundedJsonlReader {
-    fn as_slice(&self) -> &[u8] {
-        &self.line
-    }
-
-    async fn read_line<R: AsyncBufRead + Unpin>(
-        &mut self,
-        reader: &mut R,
-    ) -> std::io::Result<EnvironmentLine> {
-        self.line.clear();
-        loop {
-            let available = reader.fill_buf().await?;
-            if available.is_empty() {
-                if self.partial.is_empty() {
-                    return Ok(EnvironmentLine::Eof);
-                }
-                let bytes = self.partial.len();
-                self.line = std::mem::take(&mut self.partial);
-                return Ok(EnvironmentLine::FragmentEof(bytes));
-            }
-
-            let newline = available.iter().position(|byte| *byte == b'\n');
-            let requested = newline.map_or(available.len(), |index| index + 1);
-            if self.partial.len().saturating_add(requested) > MAX_LINE_BYTES {
-                let remaining = MAX_LINE_BYTES + 1 - self.partial.len();
-                let consumed = remaining.min(available.len());
-                self.partial.extend_from_slice(&available[..consumed]);
-                reader.consume(consumed);
-                let bytes = self.partial.len();
-                self.line = std::mem::take(&mut self.partial);
-                return Ok(EnvironmentLine::TooLong(bytes));
-            }
-
-            self.partial.extend_from_slice(&available[..requested]);
-            reader.consume(requested);
-            #[cfg(test)]
-            if newline.is_none() {
-                if let Some(probe) = &self.prefix_consumed {
-                    probe.notify_one();
-                }
-            }
-            if newline.is_some() {
-                self.line = std::mem::take(&mut self.partial);
-                return Ok(EnvironmentLine::Line(self.line.len()));
-            }
-        }
-    }
-}
-
-#[cfg(test)]
-enum LineRead {
-    Eof,
-    Line(usize),
-    TooLong(usize),
-}
-
-#[cfg(test)]
-async fn read_bounded_line<R: AsyncRead + Unpin>(
-    reader: &mut BufReader<R>,
-    buffer: &mut Vec<u8>,
-) -> std::io::Result<LineRead> {
-    let bytes = (&mut *reader)
-        .take((MAX_LINE_BYTES + 1) as u64)
-        .read_until(b'\n', buffer)
-        .await?;
-    if bytes == 0 {
-        Ok(LineRead::Eof)
-    } else if bytes > MAX_LINE_BYTES {
-        Ok(LineRead::TooLong(bytes))
-    } else {
-        Ok(LineRead::Line(bytes))
-    }
 }
 
 #[cfg(test)]
