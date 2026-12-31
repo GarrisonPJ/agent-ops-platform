@@ -130,7 +130,9 @@ reference（`reference-openai-compatible.v1`）：
 | reference | order | 5/5 | 1.0 | 1.0 | 1 |
 
 同样设置下 2026-11-05 跑过 pi（批次在两组后中断）：research 5/5、pass^1 1.0、pass^5 1.0、1 条轨迹；
-fault 1/5、pass^1 0.2、pass^5 0.0、2 条轨迹。pi 的 checkout 和 order 没有用每 Run seed 运行。
+fault 1/5、pass^1 0.2、pass^5 0.0、2 条轨迹。2026-11-08 补跑了 pi 的另外两组
+（[记录](../history/h3-pi-per-run-seed-2026-11-08.md)）：checkout 0/5、pass^5 0.0；order 5/5、
+pass^5 1.0；各 2 条轨迹。
 
 解读：有了每 Run seed，reference 的 fault 组分化成 3 条轨迹；之前温度 0 和固定 seed 的温度 1
 都是 0/5、1 条轨迹。research、checkout、order 在独立采样下每组仍只有一条轨迹，说明在这些任务上

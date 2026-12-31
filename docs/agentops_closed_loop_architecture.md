@@ -38,7 +38,7 @@ flowchart LR
 |---|---|---|
 | React | Workflow presentation; RTK Query server cache, Redux cross-route state, page-local ephemeral state | `frontend/src/Phase1App.tsx`, `frontend/src/services/` |
 | Python CP | PostgreSQL, immutable specs, leases, state machines, scoring, analysis, policy and maintenance | `backend/app/phase1_main.py`, `phase1_service.py` |
-| Rust Runner | Process groups, startup-inclusive supervision, bounded framing/output, heartbeat/retry/cancel, ACK validation | `runner/crates/agentops-runner/src/lib.rs` |
+| Rust Runner | Process groups, startup-inclusive supervision, bounded framing/output, heartbeat/retry/cancel, ACK validation | `runner/crates/agentops-runner/src/lib.rs`, `jsonl.rs` (framing/output bound) |
 | Environment | Tools, world state/faults, assertions declaration, observed-call capture, submit/check facts | `backend/app/environment.py`, `env_server.py`, `scenarios/` |
 | Agent-under-test | Decisions, MCP client and optional Provider loop; no world rules/persistence/scoring | `fixture_agent.py`, `reference_agent.py`, `mcp_agent_client.py` |
 | Registries | CP world allowlist and operator-owned Agent argv allowlist | `scenario_registry.py`, `agent_registry.py`, `config/agents.toml`, Rust `registry.rs` |
@@ -94,6 +94,6 @@ and [dated H1-5 record](history/h1-live-model-acceptance-2026-11-01.md).
 
 - **H3 / ADR-0010:** trial groups, unbiased pass^k, group-aware Policy validation and Experiment summary.
 - **H4 / ADR-0011:** optional lossy OTel GenAI projection; RunEvent stays authoritative.
-- The project is feature-frozen; see [ADR-0015](adr/0015-portfolio-positioning-and-feature-freeze.md).
+- The project is archived; see [ADR-0016](adr/0016-archive-the-project.md).
 
 These accepted decisions do not mean those modules ship. Kubernetes, Docker socket execution, untrusted code, multi-tenancy, training export, automatic activation, and broader side effects still require a measured need and the [roadmap safety gate](../ROADMAP.md#conditional-safety-gate).

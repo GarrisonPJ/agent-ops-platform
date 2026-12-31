@@ -1,6 +1,6 @@
 # Phase 2 任务清单
 
-> **记录文件：** Phase 2 已由 [ADR-0015](../adr/0015-portfolio-positioning-and-feature-freeze.md) 于 2026-11-10 关闭，agent 主导的加固到此为止，项目功能冻结。本文件现在是记录，不再是待办来源；下一阶段的计划在 `ROADMAP.md`。
+> **记录文件：** Phase 2 已由 [ADR-0015](../adr/0015-portfolio-positioning-and-feature-freeze.md) 于 2026-11-10 关闭，agent 主导的加固到此为止，项目功能冻结。项目已于 2026-12-30 归档（[ADR-0016](../adr/0016-archive-the-project.md)）。本文件只是记录，没有待办。
 
 状态日期：2026-11-10（本地；实际运行时间见各验收记录）。决策在 `docs/adr/0007`–`0014`。里程碑在 `ROADMAP.md`。
 本文件是 Phase 2 可执行任务的事实来源（现为记录）。`.scratch/` 只放本地证据，不放交接。
@@ -9,7 +9,7 @@
 
 阅读入口：`docs/learn/00-map.md`。
 
-**12 周内必须完成：** H0（本文件所列剩余项）、H1、H2-1、H3、H6-1、H6-2。
+**原定 12 周内完成：** H0（本文件所列剩余项）、H1、H2-1、H3、H6-1、H6-2。
 
 **可以降级（已定）：** H2-2、H2-3、H2-5 与 H5-2 已按 ADR-0015 标为 `wontfix`；H4 保留代码但不再扩展。
 
@@ -21,7 +21,7 @@
 - H4：OTel GenAI 导出与本地 Phoenix 对端验证。
 - H5：H5-1 文档已按代码修正；H5-2 自标注与 H5 学习章不做（`wontfix`，ADR-0015）。
 - H6：README、write-up、Recorded E2E（含 trial group 区块，共 3 个 Recorded E2E 测试）完成。
-- H0：仅剩 H0-1（GitHub About）与 H0-2（命名）两个人工事项，推迟到 2027-01-09 检查点之后（ADR-0015），不阻塞其他阶段。
+- H0：H0-1（GitHub About）与 H0-2（命名）不做（`wontfix`，ADR-0016），其余完成。
 - 2026-11-08..10 加固：见文末"已知缺口"。
 
 任务状态用 `docs/agents/triage-labels.md` 的词。`completed` 表示已经落地，不要重做。
@@ -32,7 +32,7 @@
 
 ### H0-1 LICENSE 与 GitHub About
 
-- Status: `ready-for-human`（仓库内 LICENSE 已落地；GitHub 设置需人点一次；推迟到 2027-01-09 检查点之后（ADR-0015））
+- Status: `wontfix`（仓库内 LICENSE 已落地；GitHub 设置不改（ADR-0016）；以下为原计划，仅供记录）
 - 已完成：根目录 `LICENSE`（MIT）。
 - 尚未做，需仓库管理员在 GitHub 上改：
   - Description：`Self-hosted agent reliability harness: deterministic tool environments, pass^k, and rule-based failure classification for local models.`
@@ -42,7 +42,7 @@
 
 ### H0-2 对外名称
 
-- Status: `ready-for-human`（推迟到 2027-01-09 检查点之后（ADR-0015））
+- Status: `wontfix`（ADR-0016；以下为原计划，仅供记录）
 - 产品名仍是 **AgentOps Workbench**。仓库目录不改。
 - 2026-10-17 已查 GitHub 仓库搜索与 PyPI。下面三个名称两边都没有占用，且不含 "AgentOps"：
   1. **leasefence** — 对应租约恢复和 Attempt fencing。优先候选。
@@ -314,18 +314,17 @@ Trace UI 新功能、annotation queue、数据集管理、多租户、Kubernetes
 
 ## 已知缺口
 
-不进 `.scratch/`，也不是 issue。Phase 2 已由 ADR-0015 关闭，下面不再是 agent 的待办。
+### 已关闭（2026-12-30，[ADR-0016](../adr/0016-archive-the-project.md)）
 
-### 留给作者亲手处理的核心路径练习
+原先留给作者手写，归档前应作者要求由 agent 补上。
 
-由作者在核心路径上手写完成（ADR-0015，计划见 `ROADMAP.md`）。
-
-- **优先先做：** 2026-11-08 pi 记录里 checkout 第 4 个 trial 的 `internal_failure` 是否由下述已修 Runner bug 引起未知，未重跑。它影响 pass^k 数据的可信度。
-- `golden_e2e` 与受控校准采集都不覆盖 order-support。
-- pi 适配器依赖 pi 1.3.0 的 JSONL 事件名，运行时没有版本检查。
+- checkout 第 4 个 trial 的 `internal_failure`：是任务失败，不是基础设施故障。Agent 少做一次预期调用就提交，总分 0.8667，未达 1.0；没有更具体类型的失败默认标为 `internal_failure`。与下述 Runner 解析 bug 无关，pass^k 数据不变。
+- `golden_e2e` 已覆盖 order-support。
+- pi 适配器在运行前检查版本，只接受 1.3.x。
 
 ### 已知限制，不修
 
+- 受控校准采集不覆盖 order-support。
 - `tool_priority` patch 字段由候选 Policy 设置，但没有任何 Agent 读取它。
 - order-support 成功 Run 得分 0.667：分析器关键词匹配命中了 ledger 文本。原先 H5-2 标注前有意不改；H5 已 `wontfix`，该限制保留不修。
 

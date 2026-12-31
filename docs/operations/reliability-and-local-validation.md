@@ -335,9 +335,9 @@ The later encoded-credential gate and final full-suite evidence are indexed in a
 local evidence directory (not in the repository), alongside separate local
 reproductions of the backend and recovery CI steps. The backend job leaves
 `RETENTION_POSTGRES_URL` unset and skips two PostgreSQL modules; the recovery job
-enables and passes their ten tests. See the
-[dated follow-up](../evaluation-calibration.md#encoded-credentials-and-ci-step-follow-up-2026-10-15)
-for the final counts, dump identity, and cleanup evidence. These local command
+enables and passes their ten tests. The dated summary is in the
+[calibration evidence log](../history/calibration-evidence-log.md#mechanics-checkpoints).
+These local command
 reproductions are distinct from hosted CI and earlier image acceptance.
 
 ## Evidence and escalation

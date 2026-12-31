@@ -196,3 +196,5 @@ Roadmap changes do not alter domain invariants by themselves. Update this file a
 | [0012](docs/adr/0012-h1-canonical-cutover-and-control-plane-success.md) | H1 canonical cutover and Control Plane success contract | Accepted |
 | [0013](docs/adr/0013-h1-analyzer-v3-canonical-diagnostics.md) | Narrow H1 analyzer-v3 diagnostics | Accepted |
 | [0014](docs/adr/0014-h1-recorded-preview-canonical-events.md) | Canonical Recorded Preview event provenance and chronology | Accepted |
+| [0015](docs/adr/0015-portfolio-positioning-and-feature-freeze.md) | Portfolio positioning and feature freeze (partly superseded by 0016) | Accepted |
+| [0016](docs/adr/0016-archive-the-project.md) | Archive the project | Accepted |

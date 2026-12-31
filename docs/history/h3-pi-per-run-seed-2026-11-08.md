@@ -80,6 +80,12 @@ trial 4 的 `run_failed`（`internal_failure`）无关，那个失败发生在�
 Rust 结构的字段集合不一致时测试失败。修复后没有重跑 checkout，所以 trial 4 的
 `internal_failure` 是否由它造成仍然未知。
 
+**后续（2026-12-30）：已查明，与该 bug 无关。** 重新核对当时保存的事件与评分：trial 4 只做了
+三次预期调用中的前两次就提交，`tool-sequence` 断言得 2/3，总分 0.8667，未达 1.0，所以判为
+失败。没有更具体类型的失败，Runner 与控制面都默认标为 `internal_failure`。解析错误发生在
+控制面写入终态之后，不能改变结果。上表数据不变。见
+[ADR-0016](../adr/0016-archive-the-project.md)。
+
 ## 没有显示的内容
 
 - 没有 pi 的 research 与 fault 的 per-Run seed 结果（11-07 表中仍是 11-05 的固定

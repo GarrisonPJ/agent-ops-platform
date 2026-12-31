@@ -6,7 +6,7 @@ This note records what AgentOps Workbench is, why the project changed direction 
 
 AgentOps Workbench is a self-hosted agent reliability harness. It runs a registered agent-under-test against a deterministic, resettable simulated tool environment. It then reports pass^k, classifies failures with fixed rules, and checks a baseline policy against a candidate policy ([ROADMAP](../ROADMAP.md), Direction). Traces can be exported with OTel GenAI when export is switched on ([ADR-0011](adr/0011-otel-genai-export.md)).
 
-This repository is a personal learning project and portfolio piece. It is not a product: it has no target user base and no support commitment ([ADR-0015](adr/0015-portfolio-positioning-and-feature-freeze.md)).
+This repository is a personal learning project and portfolio piece, archived on 2026-12-30 ([ADR-0016](adr/0016-archive-the-project.md)). It is not a product: it has no target user base and no support commitment ([ADR-0015](adr/0015-portfolio-positioning-and-feature-freeze.md)).
 
 The stack is a Python control plane (FastAPI and PostgreSQL) and a Rust Runner that uses leases and fencing ([ROADMAP](../ROADMAP.md), Phase 2 diagram). The vocabulary and the invariants are in [CONTEXT.md](../CONTEXT.md). In prose a Scenario is called an Environment. Protocol v1 still uses the field name `scenario_id` ([ADR-0007](adr/0007-environment-agent-split.md)).
 
@@ -82,7 +82,7 @@ The installed llama.cpp service pins a default sampler seed (42). A direct check
 | reference | checkout | 0/5 | 0.0 | 0.0 | 1 |
 | reference | order | 5/5 | 1.0 | 1.0 | 1 |
 
-pi, run with the same settings on 2026-11-05 (the batch was interrupted after two groups): research 5/5, pass^1 1.0, pass^5 1.0, 1 trajectory; fault 1/5, pass^1 0.2, pass^5 0.0, 2 trajectories. On 2026-11-08 pi was run with `AGENTOPS_PROVIDER_SEED=per-run` ([record](history/h3-pi-per-run-seed-2026-11-08.md)): checkout 0/5 and order 5/5, with only small trajectory divergence. One checkout trial ended `internal_failure`; whether the Runner bug described under Limitations caused it was not re-run, so it is unknown.
+pi, run with the same settings on 2026-11-05 (the batch was interrupted after two groups): research 5/5, pass^1 1.0, pass^5 1.0, 1 trajectory; fault 1/5, pass^1 0.2, pass^5 0.0, 2 trajectories. On 2026-11-08 pi was run with `AGENTOPS_PROVIDER_SEED=per-run` ([record](history/h3-pi-per-run-seed-2026-11-08.md)): checkout 0/5 and order 5/5, with only small trajectory divergence. One checkout trial ended `internal_failure`. That was a task failure, not the Runner bug described under Limitations: the Agent submitted after two of three expected calls and scored 0.8667 ([ADR-0016](adr/0016-archive-the-project.md)).
 
 With a per-Run seed the reference fault trials diverged into 3 trajectories; before, at temperature 0 and at temperature 1 with the pinned seed, the group was 0/5 with 1 trajectory. Research, checkout and order still produced one trajectory per group under independent sampling, so on those tasks the model's choices are stable rather than copies caused by the seed. Fault shows pass^1 0.4 against pass^5 0.0: occasional success is not reliable success. This is still one model, one Environment seed and n = 5, not a pass rate.
 
@@ -91,9 +91,9 @@ With a per-Run seed the reference fault trials diverged into 3 trajectories; bef
 Status is taken from [phase2-tasks](agents/phase2-tasks.md).
 
 - **H2-2 (OpenAI Agents SDK), H2-3 (Codex CLI), H2-5 (Claude Code) adapters.** Not built; `wontfix` since the feature freeze of 2026-11-10 ([ADR-0015](adr/0015-portfolio-positioning-and-feature-freeze.md)). So pi is the only external adapter that was exercised.
-- **H5 calibration study.** H5, including H5-2 (the self-labeled agreement study on real runs), is `wontfix` ([ADR-0015](adr/0015-portfolio-positioning-and-feature-freeze.md)). No human-labelled study was done. The six-contract CI regression gate is unchanged. Calibration stays `provisional_mechanics` with `publishable_accuracy=false` ([ROADMAP](../ROADMAP.md), Current state). Any study of this kind would have to state who labeled the runs.
-- **H0-1 and H0-2.** The MIT LICENSE is in the repository. Setting the GitHub About text and topics, and choosing a public name, are deferred until after the 2027-01-09 checkpoint ([phase2-tasks](agents/phase2-tasks.md), H0-1, H0-2). Neither blocks H1 ([ROADMAP](../ROADMAP.md), H0).
-- **Non-goals and deferred.** Kubernetes, containerised agents, LLM-as-judge, multi-tenancy, training export and automatic policy activation stay out of scope ([ROADMAP](../ROADMAP.md), Non-goals and Deferred). A safety gate is required before side-effecting tools, untrusted users or shared operation ([ROADMAP](../ROADMAP.md), Conditional safety gate).
+- **H5 calibration study.** H5, including H5-2 (the self-labeled agreement study on real runs), is `wontfix` ([ADR-0015](adr/0015-portfolio-positioning-and-feature-freeze.md)). No human-labelled study was done. The six-contract CI regression gate is unchanged. Calibration stays `provisional_mechanics` with `publishable_accuracy=false` ([ROADMAP](../ROADMAP.md), Status). Any study of this kind would have to state who labeled the runs.
+- **H0-1 and H0-2.** The MIT LICENSE is in the repository. Setting the GitHub About text and topics, and choosing a public name, will not be done ([ADR-0016](adr/0016-archive-the-project.md)).
+- **Non-goals and deferred.** Kubernetes, containerised agents, LLM-as-judge, multi-tenancy, training export and automatic policy activation stay out of scope ([ROADMAP](../ROADMAP.md), Non-goals). A safety gate is required before side-effecting tools, untrusted users or shared operation ([ROADMAP](../ROADMAP.md), Conditional safety gate).
 
 ## Where the numbers come from
 
@@ -105,7 +105,7 @@ Each number in this note comes from one dated record or one tracked doc. The rec
 - **Per-Run sampler seed groups:** [H3 per-Run seed record](history/h3-pass-k-seed-2026-11-07.md).
 - **Test counts and CI status:** [system-acceptance](operations/system-acceptance.md) and the "Deterministic checks" sections of each record. They are parent-local runs, not independent review, unless the record says hosted CI.
 - **OTel mapping and Phoenix check:** pinned to a spec commit in [learn/07](learn/07-otel-mapping.md), section 1; the Phoenix result is in section 5.
-- **Task status:** [phase2-tasks](agents/phase2-tasks.md) is the only executable tracker. [ROADMAP](../ROADMAP.md) holds milestones.
+- **Task status:** [phase2-tasks](agents/phase2-tasks.md) is the task record. [ROADMAP](../ROADMAP.md) holds the final status.
 
 Run IDs, trial group IDs, the model file hash and the build fingerprint are in the records. The raw capture directories are kept outside the repository ([H3 record](history/h3-pass-k-live-2026-11-04.md), "Limits").
 
@@ -124,5 +124,5 @@ Run IDs, trial group IDs, the model file hash and the build fingerprint are in t
 - **Delivery boundary.** Hosted CI covers the fixture and fake-provider gates only. Release, cold-cache, cross-platform and live-model claims are outside it ([system-acceptance](operations/system-acceptance.md)).
 - **Single trusted host.** There is no public or multi-user security, no sandbox for a malicious agent, and no Windows-native Runner support ([system-acceptance](operations/system-acceptance.md)). The roadmap names a safety gate for those cases ([ROADMAP](../ROADMAP.md)).
 - **A wire-contract bug survived until live runs.** The Rust Runner's `RunResponse` lacked `trial_group_id` and `trial_index`. Under `deny_unknown_fields` every completion ack failed to parse from H3 onward, and fixture-only tests did not catch it. It was fixed on 2026-11-08 and the Runner wire structs, enums and error-code allowlist now have cross-language contract tests, plus a zod-validated snapshot of real backend responses. The lesson: test the shape both sides actually exchange, not each side alone.
-- **Known gaps.** `tool_priority` is set by candidate Policies but read by no Agent; the golden E2E and calibration capture do not cover order-support; the pi adapter relies on pi 1.3.0 JSONL event names with no runtime version check; order-support successful runs score 0.667 in analysis (see above). Listed in [phase2-tasks](agents/phase2-tasks.md).
+- **Known gaps.** `tool_priority` is set by candidate Policies but read by no Agent; calibration capture does not cover order-support; `internal_failure` is also the default label for a Run that submitted but did not satisfy its assertions; order-support successful runs score 0.667 in analysis (see above). Listed in [ROADMAP](../ROADMAP.md).
 - **Unstable spec.** The OTel GenAI attribute names are at stability Development and may change ([learn/07](learn/07-otel-mapping.md), section 1).
